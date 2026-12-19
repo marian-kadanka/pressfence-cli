@@ -11,19 +11,20 @@ Once this is done, you can use the `Tab` key to suggest subcommands or parameter
 
 	$ source scripts/complete.bash
 	$ pressfence vuln-scan -
-	--allow-io-errors               --exclude-vulnerability         --no-check-for-update           --output-format                 -s
-	--allow-nested                  -f                              --no-color                      --output-headers                --sendmail-path
-	--api-key                       --feed                          --no-debug                      --output-path                   --smtp-host
-	-c                              -h                              --no-help                       -p                              --smtp-password
-	-C                              --help                          --no-informational              -P                              --smtp-port
-	--cache                         -i                              --no-output                     --path-separator                --smtp-tls-mode
-	--cache-directory               -I                              --no-output-headers             --plugin-directory              --smtp-user
-	--check-for-update              --include-vulnerability         --no-prefix-log-levels          --prefix-log-levels             -t
-	--color                         --informational                 --no-purge-cache                --purge-cache                   --theme-directory
-	--configuration                 -L                              --no-quiet                      -q                              -v
-	-d                              --log-level                     --no-read-stdin                 --quiet                         --verbose
-	--debug                         -m                              --no-require-path               --read-stdin                    --version
-	-e                              -M                              --no-verbose                    --relative-content-path         -w
-	-E                              --no-allow-io-errors            --no-version                    --relative-mu-plugins-path      --wfi-url
-	--email                         --no-allow-nested               --output                        --relative-plugins-path         --wordpress-path
-	--email-from                    --no-cache                      --output-columns                --require-path
+	--allow-io-errors               --email-from                    --no-cache                      --output-columns                -s
+	--allow-nested                  --exclude-vulnerability         --no-check-for-update           --output-format                 --sendmail-path
+	--api-key                       -f                              --no-color                      --output-headers                --smtp-host
+	--baseline                      --feed                          --no-debug                      --output-path                   --smtp-password
+	--baseline-path                 -h                              --no-help                       -p                              --smtp-port
+	-c                              --help                          --no-informational              -P                              --smtp-tls-mode
+	-C                              -i                              --no-output                     --path-separator                --smtp-user
+	--cache                         -I                              --no-output-headers             --plugin-directory              -t
+	--cache-directory               --include-vulnerability         --no-prefix-log-levels          --prefix-log-levels             --theme-directory
+	--check-for-update              --informational                 --no-purge-cache                --purge-cache                   --update-baseline
+	--color                         -L                              --no-quiet                      -q                              -v
+	--configuration                 --log-level                     --no-read-stdin                 --quiet                         --verbose
+	-d                              -m                              --no-require-path               --read-stdin                    --version
+	--debug                         -M                              --no-update-baseline            --relative-content-path         -w
+	-e                              --no-allow-io-errors            --no-verbose                    --relative-mu-plugins-path      --wfi-url
+	-E                              --no-allow-nested               --no-version                    --relative-plugins-path         --wordpress-path
+	--email                         --no-baseline                   --output                        --require-path

@@ -1,6 +1,7 @@
 from ..subcommands import SubcommandDefinition, UsageExample
 from ..config.typing import ConfigDefinitions
 from ...api.intelligence import VulnerabilityFeedVariant
+from ..config.defaults import VULN_SCAN_BASELINE_DEFAULT_PATH
 from .reporting import VULN_SCAN_REPORT_CONFIG_OPTIONS
 
 config_definitions: ConfigDefinitions = {
@@ -162,6 +163,35 @@ config_definitions: ConfigDefinitions = {
         "context": "ALL",
         "argument_type": "FLAG",
         "default": True
+    },
+    "baseline": {
+        "description": "Leave out the findings accepted in the baseline file "
+                       "(see --baseline-path), so that only new findings are "
+                       "reported and emailed. This is the default behavior; "
+                       "--no-baseline reports every finding.",
+        "context": "ALL",
+        "argument_type": "FLAG",
+        "default": True
+    },
+    "baseline-path": {
+        "description": "The baseline file: a CSV file of accepted findings, "
+                       "one per row, identified by the site's path, the "
+                       "software's type and slug, and the vulnerability ID.",
+        "context": "ALL",
+        "argument_type": "OPTION",
+        "default": VULN_SCAN_BASELINE_DEFAULT_PATH,
+        "meta": {
+            "accepts_file": True
+        }
+    },
+    "update-baseline": {
+        "description": "Accept every finding of this scan: the findings not "
+                       "yet in the baseline file are reported and added to "
+                       "it, and no email is sent. Rows already in the file "
+                       "are kept.",
+        "context": "ALL",
+        "argument_type": "FLAG",
+        "default": False
     }
 }
 

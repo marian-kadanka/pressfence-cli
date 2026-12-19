@@ -55,6 +55,14 @@ Scanning the `/var/www/wordpress` directory for vulnerabilities:
 
 A [full list of examples for the vulnerability scan](docs/vuln-scan/Examples.md) is included in our documentation.
 
+#### Reporting only new vulnerabilities
+
+Accept every vulnerability found now, so that later scans report and email only vulnerabilities that are new:
+
+	pressfence vuln-scan --api-key <your API key> --update-baseline /var/www
+
+The accepted findings are added to the baseline file `~/.config/pressfence/vuln-scan-baseline.csv`, one row per site, plugin, theme or core and vulnerability, and every later `vuln-scan` leaves them out. An accepted finding stays accepted after the software is updated. To report a finding again, delete its row from the file; to see every finding in one scan, add `--no-baseline`. The [vulnerability scan options](docs/vuln-scan/Configuration.md) cover `--baseline-path` for using another file.
+
 #### Scanning a WordPress database for malicious code
 
 Scanning the database of the site at `/var/www/wordpress`, with its credentials read by WP-CLI, in 8 processes, listing one line per finding:

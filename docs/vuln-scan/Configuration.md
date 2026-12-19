@@ -22,6 +22,9 @@ Vulnerability scanning can be configured using either command line arguments, th
 - `-I`, `--informational`: Include informational vulnerability records in results.
 - `-f`, `--feed`: The feed to use for vulnerability information. The production feed provides all available information fields. The scanner feed contains only the minimum fields necessary to conduct a scan and may be a better choice when detailed vulnerability information is not needed.
 - `--require-path`: When enabled, an error will be issued if at least one path to scan is not specified. This is the default behavior when running in a terminal.
+- `--baseline`: Leave out the findings accepted in the baseline file (see `--baseline-path`), so that only new findings are reported and emailed. This is the default behavior; `--no-baseline` reports every finding.
+- `--baseline-path`: The baseline file: a CSV file of accepted findings, one per row, identified by the site's path, the software's type and slug, and the vulnerability ID. (default: `~/.config/pressfence/vuln-scan-baseline.csv`)
+- `--update-baseline`: Accept every finding of this scan: the findings not yet in the baseline file are reported and added to it, and no email is sent. Rows already in the file are kept.
 
 ## INI Options
 
@@ -53,4 +56,7 @@ informations = [on|off]
 feed = [production|scanner]
 allow_nested = [on|off]
 allow_io_errors = [on|off]
+# Leave out the findings accepted in the baseline file
+baseline = [on|off]
+baseline_path = <path to the baseline file>
 ```

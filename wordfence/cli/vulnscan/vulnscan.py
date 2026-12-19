@@ -6,9 +6,11 @@ from uuid import UUID
 from ...intel.vulnerabilities import VulnerabilityIndex, \
         VulnerabilityScanner, VulnerabilityFilter, AlreadyScannedException, \
         is_cve_id
+from ...intel.vulnerability_baseline import VulnerabilityBaseline
 from ...api.intelligence import VulnerabilityFeedVariant
 from ...util.caching import Cacheable, CacheMessenger, DURATION_ONE_DAY
 from ...util.versioning import version_to_str
+from ...util.io import resolve_path
 from ...wordpress.site import WordpressSite, WordpressStructureOptions, \
         WordpressLocator, WordpressException
 from ...wordpress.plugin import PluginLoader, Plugin
@@ -57,7 +59,8 @@ class VulnScanSubcommand(Subcommand):
                 plugins: List[Plugin],
                 scanner: VulnerabilityScanner,
                 path: bytes,
-                child_scan: bool = False
+                child_scan: bool = False,
+                site_path: Optional[bytes] = None
             ) -> None:
         if not child_scan:
             scanner.add_scan_path(path)
@@ -66,7 +69,11 @@ class VulnScanSubcommand(Subcommand):
                     f'Plugin {plugin.slug}, version: ' +
                     version_to_str(plugin.version)
                 )
-            scanner.scan_plugin(plugin, path)
+            scanner.scan_plugin(
+                    plugin,
+                    path,
+                    path if site_path is None else site_path
+                )
 
     def _scan_plugin_directory(
                 self,
@@ -85,7 +92,8 @@ class VulnScanSubcommand(Subcommand):
                 themes: List[Theme],
                 scanner: VulnerabilityScanner,
                 path: bytes,
-                child_scan: bool = False
+                child_scan: bool = False,
+                site_path: Optional[bytes] = None
             ) -> None:
         if not child_scan:
             scanner.add_scan_path(path)
@@ -94,7 +102,11 @@ class VulnScanSubcommand(Subcommand):
                     f'Theme {theme.slug}, version: ' +
                     version_to_str(theme.version)
                 )
-            scanner.scan_theme(theme, path)
+            scanner.scan_theme(
+                    theme,
+                    path,
+                    path if site_path is None else site_path
+                )
 
     def _scan_theme_directory(
                 self,
@@ -140,19 +152,21 @@ class VulnScanSubcommand(Subcommand):
             )
         if scan_path is None:
             scan_path = path
-        scanner.scan_core(version, scan_path)
+        scanner.scan_core(version, scan_path, path)
         if check_extensions:
             self._scan_plugins(
                     site.get_all_plugins(self.config.allow_io_errors),
                     scanner,
                     scan_path,
-                    True
+                    True,
+                    path
                 )
             self._scan_themes(
                     site.get_themes(self.config.allow_io_errors),
                     scanner,
                     scan_path,
-                    True
+                    True,
+                    path
                 )
 
     def _get_vulnerability_label(self, count: int) -> str:
@@ -166,10 +180,12 @@ class VulnScanSubcommand(Subcommand):
         total_count = scanner.get_total_count()
         unique_label = self._get_vulnerability_label(unique_count)
         total_label = self._get_vulnerability_label(total_count)
-        log.info(
-                f'Found {unique_count} unique {unique_label} / {total_count} '
-                f'total {total_label}'
-            )
+        summary = f'Found {unique_count} unique {unique_label} / ' \
+            f'{total_count} total {total_label}'
+        if scanner.accepted_count > 0:
+            summary += f', leaving out {scanner.accepted_count} accepted ' \
+                'in the baseline'
+        log.info(summary)
 
     def _validate_vulnerability_ids(
                 self,
@@ -287,9 +303,15 @@ class VulnScanSubcommand(Subcommand):
                     f'Unrecognized vulnerability identifier: {invalid_id}, '
                     'expected a valid UUID or CVE ID'
                 )
+        baseline = None
+        if self.config.baseline or self.config.update_baseline:
+            baseline = VulnerabilityBaseline(
+                    resolve_path(os.fsencode(self.config.baseline_path))
+                )
         scanner = VulnerabilityScanner(
                 vulnerability_index,
-                self._initialize_filter(feed_variant)
+                self._initialize_filter(feed_variant),
+                baseline
             )
         structure_options = WordpressStructureOptions(
                 relative_content_paths=self.config.relative_content_path,
@@ -299,6 +321,8 @@ class VulnScanSubcommand(Subcommand):
         with report_manager.open_output_file() as output_file:
             report = report_manager.initialize_report(output_file)
             scanner.register_result_callback(report.add_result)
+            if self.config.update_baseline:
+                scanner.register_result_callback(baseline.accept)
             for path in self.config.trailing_arguments:
                 self._scan_sites(
                         path,
@@ -358,6 +382,16 @@ class VulnScanSubcommand(Subcommand):
                             + ' has already been scanned'
                         )
             self._output_summary(scanner)
+            if self.config.update_baseline:
+                added = baseline.save()
+                label = 'finding' if added == 1 else 'findings'
+                log.info(
+                        f'Added {added} {label} to the baseline at '
+                        + os.fsdecode(baseline.path)
+                    )
+                # Everything this scan found is accepted now, so there is
+                # nothing left to alert about.
+                report.email_addresses = []
             report.scanner = scanner
             report.complete()
         return 0

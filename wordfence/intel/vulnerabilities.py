@@ -2,7 +2,8 @@ import re
 import os.path
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import List, Dict, Optional, Union, Set, Callable, Generator
+from typing import List, Dict, Optional, Union, Set, Callable, Generator, \
+    TYPE_CHECKING
 
 from ..util.versioning import PhpVersion, compare_php_versions
 from ..util.url import Url
@@ -10,6 +11,9 @@ from ..wordpress.site import WordpressSite
 from ..wordpress.extension import Extension
 from ..wordpress.plugin import Plugin
 from ..wordpress.theme import Theme
+
+if TYPE_CHECKING:
+    from .vulnerability_baseline import VulnerabilityBaseline
 
 
 VERSION_ANY = '*'
@@ -51,6 +55,10 @@ class ScannableSoftware:
     slug: str
     version: bytes
     scan_path: Optional[str]
+    # The WordPress site the software belongs to, or the plugin or theme
+    # directory that was scanned; scan_path is the path the scan was given,
+    # which can hold many sites.
+    site_path: Optional[bytes] = None
 
     def get_key(self) -> str:
         return f'{self.type.value}-{self.slug}-{self.version}'
@@ -319,10 +327,22 @@ class VulnerabilityScanner:
     def __init__(
                 self,
                 index: VulnerabilityIndex,
-                filter: VulnerabilityFilter = DEFAULT_FILTER
+                filter: VulnerabilityFilter = DEFAULT_FILTER,
+                baseline: Optional['VulnerabilityBaseline'] = None
             ):
+        """
+        @param index    The vulnerability feed to look software up in.
+        @param filter   The vulnerabilities to leave out or keep by ID, and
+                        whether informational ones are reported.
+        @param baseline The accepted findings, which are not reported or
+                        counted, or None to report every finding.
+        """
         self.index = index
         self.filter = filter
+        self.baseline = baseline
+        # Findings left out because the baseline accepts them; they are
+        # counted, but never reported.
+        self.accepted_count = 0
         self.vulnerabilities = {}
         self.affected = {}
         self.callbacks = []
@@ -358,6 +378,10 @@ class VulnerabilityScanner:
                 software.version
             )
         vulnerabilities = self.filter.filter(vulnerabilities)
+        if self.baseline is not None:
+            found = len(vulnerabilities)
+            vulnerabilities = self.baseline.filter(software, vulnerabilities)
+            self.accepted_count += found - len(vulnerabilities)
         self._trigger_callbacks(software, vulnerabilities)
         self.vulnerabilities.update(vulnerabilities)
         for identifier in vulnerabilities:
@@ -369,14 +393,16 @@ class VulnerabilityScanner:
     def scan_core(
                 self,
                 version: bytes,
-                scan_path: Optional[str]
+                scan_path: Optional[str],
+                site_path: Optional[bytes] = None
             ) -> Dict[str, Vulnerability]:
         return self.scan(
                 ScannableSoftware(
                     type=SoftwareType.CORE,
                     slug=SLUG_WORDPRESS,
                     version=version,
-                    scan_path=scan_path
+                    scan_path=scan_path,
+                    site_path=site_path
                 )
             )
 
@@ -391,30 +417,44 @@ class VulnerabilityScanner:
                 self,
                 extension: Extension,
                 type: SoftwareType,
-                scan_path: Optional[str] = None
+                scan_path: Optional[str] = None,
+                site_path: Optional[bytes] = None
             ) -> Dict[str, Vulnerability]:
         return self.scan(
                 ScannableSoftware(
                     type=type,
                     slug=extension.slug,
                     version=extension.version,
-                    scan_path=scan_path
+                    scan_path=scan_path,
+                    site_path=site_path
                 )
             )
 
     def scan_plugin(
                 self,
                 plugin: Plugin,
-                scan_path: Optional[str] = None
+                scan_path: Optional[str] = None,
+                site_path: Optional[bytes] = None
             ) -> Dict[str, Vulnerability]:
-        return self.scan_extension(plugin, SoftwareType.PLUGIN, scan_path)
+        return self.scan_extension(
+                plugin,
+                SoftwareType.PLUGIN,
+                scan_path,
+                site_path
+            )
 
     def scan_theme(
                 self,
                 theme: Theme,
-                scan_path: Optional[str] = None
+                scan_path: Optional[str] = None,
+                site_path: Optional[bytes] = None
             ) -> Dict[str, Vulnerability]:
-        return self.scan_extension(theme, SoftwareType.THEME, scan_path)
+        return self.scan_extension(
+                theme,
+                SoftwareType.THEME,
+                scan_path,
+                site_path
+            )
 
     def get_vulnerability_count(self) -> int:
         return len(self.vulnerabilities)
