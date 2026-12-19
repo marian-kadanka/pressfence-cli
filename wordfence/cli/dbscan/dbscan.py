@@ -4,10 +4,10 @@ from wordfence.wordpress.site import WordpressLocator, \
     WordpressSite
 from wordfence.wordpress.exceptions import WordpressException
 from wordfence.intel.database_rules import DatabaseRuleSet, load_database_rules
-from wordfence.databasescanning.scanner import DatabaseScanner
+from wordfence.databasescanning.scanner import DatabaseScanner, \
+    DEFAULT_RULES_FILE
 from wordfence.util.validation import ListValidator, DictionaryValidator, \
     OptionalValueValidator
-from wordfence.util import caching
 from getpass import getpass
 from typing import Optional, List, Generator
 import os
@@ -17,24 +17,8 @@ from ...logging import log
 from ..subcommands import Subcommand
 from ..io import IoManager
 from ..exceptions import ConfigurationException
-from ..config import not_set_token
 
 from .reporting import DatabaseScanReportManager
-
-
-class DbScanCacheMessenger(caching.CacheMessenger):
-
-    def log_event(self, previous: str, next: str, cached: bool) -> None:
-        if cached:
-            log.info(
-                    f"Database rules last retrieved at {previous}. "
-                    f"Data will refresh at {next}."
-                )
-        else:
-            log.info(
-                    f"Database rules refreshed at {previous}. "
-                    f"Data will refresh at {next}."
-                )
 
 
 class DbScanSubcommand(Subcommand):
@@ -169,21 +153,6 @@ class DbScanSubcommand(Subcommand):
             databases.append(database)
         return databases
 
-    def _load_remote_rules(self) -> DatabaseRuleSet:
-
-        def fetch_rules() -> DatabaseRuleSet:
-            client = self.context.get_noc1_client()
-            return client.get_database_rules()
-
-        cacheable = caching.Cacheable(
-                'database_rules',
-                fetch_rules,
-                caching.DURATION_ONE_DAY,
-                messenger=DbScanCacheMessenger()
-            )
-
-        return cacheable.get(self.cache)
-
     def _filter_rules(self, rule_set: DatabaseRuleSet) -> None:
         included = None
         if self.config.include_rules:
@@ -194,12 +163,7 @@ class DbScanSubcommand(Subcommand):
         rule_set.filter_rules(included, excluded)
 
     def _load_rules(self) -> DatabaseRuleSet:
-        rule_set = self._load_remote_rules() \
-            if self.config.use_remote_rules \
-            else DatabaseRuleSet()
-        if self.config.rules_file is not not_set_token:
-            for rules_file in self.config.rules_file:
-                load_database_rules(rules_file, rule_set)
+        rule_set = load_database_rules(DEFAULT_RULES_FILE)
         self._filter_rules(rule_set)
         return rule_set
 
@@ -207,7 +171,11 @@ class DbScanSubcommand(Subcommand):
         report_manager = DatabaseScanReportManager(self.context)
         io_manager = report_manager.get_io_manager()
         rule_set = self._load_rules()
-        scanner = DatabaseScanner(rule_set)
+        scanner = DatabaseScanner(
+                rule_set,
+                max(int(self.config.workers), 1),
+                self.config.include_revisions
+            )
         with report_manager.open_output_file() as output_file:
             report = report_manager.initialize_report(output_file)
             for database in self._get_databases(io_manager):

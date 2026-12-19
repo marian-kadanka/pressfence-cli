@@ -136,21 +136,26 @@ config_definitions: ConfigDefinitions = {
         "default": True,
         "category": "Site Location"
     },
-    "use-remote-rules": {
-        "description": "If enabled, scanning rules will be pulled from "
-                       "the Wordfence API. This is the default behavior.",
+    "workers": {
+        "short_name": "w",
+        "description": "Number of processes matching rows against the rules "
+                       "at the same time, each on its own CPU core. Defaults "
+                       "to 1.",
+        "context": "ALL",
+        "argument_type": "OPTION",
+        "default": 1,
+        "meta": {
+            "value_type": int
+        }
+    },
+    "include-revisions": {
+        "description": "Also scan post revisions and their postmeta. By "
+                       "default only autosaves are scanned among revisions, "
+                       "because WordPress renders no other revision on a "
+                       "page.",
         "context": "ALL",
         "argument_type": "FLAG",
-        "default": True
-    },
-    "rules-file": {
-        "short_name": "R",
-        "description": "Path to a JSON file containing scanning rules",
-        "context": "ALL",
-        "argument_type": "OPTION_REPEATABLE",
-        "meta": {
-            "accepts_file": True
-        }
+        "default": False
     },
     "exclude-rules": {
         "short_name": "e",
@@ -194,10 +199,7 @@ definition = SubcommandDefinition(
     description='Scan for malicious content in WordPress databases',
     config_definitions=config_definitions,
     config_section='DB_SCAN',
-    cacheable_types={
-            'wordfence.intel.database_rules.DatabaseRuleSet',
-            'wordfence.intel.database_rules.DatabaseRule'
-        },
+    cacheable_types=set(),
     examples=examples,
     accepts_directories=True
 )

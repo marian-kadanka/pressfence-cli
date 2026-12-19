@@ -5,8 +5,6 @@ from .noc_client import NocClient
 from .exceptions import ApiException
 from .licensing import License
 
-from ..intel.database_rules import DatabaseRuleSet, JSON_VALIDATOR as \
-    DATABASE_RULES_JSON_VALIDATOR, parse_database_rules
 from ..util.validation import DictionaryValidator, Validator
 
 NOC1_BASE_URL = 'https://noc1.wordfence.com/v2.27/'
@@ -100,11 +98,3 @@ class Client(NocClient):
             })
         self.validate_response(response, validator)
         return response['terms']
-
-    def get_database_rules(self) -> DatabaseRuleSet:
-        response = self.request('get_database_rules')
-        validator = DictionaryValidator({
-                'rules': DATABASE_RULES_JSON_VALIDATOR
-            })
-        self.validate_response(response, validator)
-        return parse_database_rules(response['rules'], pre_validated=True)

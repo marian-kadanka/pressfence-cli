@@ -79,6 +79,7 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
   pyinstaller \
     --name wordfence \
     --onefile \
+    --add-data wordfence/databasescanning/rules:wordfence/databasescanning/rules \
     --hidden-import wordfence.cli.configure.configure \
     --hidden-import wordfence.cli.configure.definition \
     --hidden-import wordfence.cli.vulnscan.vulnscan \

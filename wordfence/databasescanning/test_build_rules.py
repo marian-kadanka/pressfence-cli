@@ -1,0 +1,320 @@
+import importlib.util
+import os
+import re
+import sys
+import unittest
+from typing import List
+
+# scripts/build-db-scan-rules.py is a script rather than a module of the
+# package, so it is loaded from its path; loading it downloads nothing.
+SCRIPT = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        '..', '..', 'scripts', 'build-db-scan-rules.py'
+    )
+# Installed packages and package builds hold the package without scripts/.
+if not os.path.exists(SCRIPT):
+    raise unittest.SkipTest(f'{SCRIPT} is not present')
+spec = importlib.util.spec_from_file_location('build_db_scan_rules', SCRIPT)
+build = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(build)
+
+
+def pattern(kind: str, value: str, severity: str = 'Failure', **arguments):
+    """
+    @param kind      'regex', 'text' or 'hex', as Pattern takes it.
+    @param value     The pattern in the form kind names.
+    @param severity  build.FAILURE or build.WARNING.
+    @param arguments Other arguments of Pattern: tables, exceptions.
+    @return A pattern from a made-up source.
+    """
+    return build.Pattern('Test', 'Test pattern', severity, kind, value,
+                         **arguments)
+
+
+def matches(regex: str, text: str) -> bool:
+    """
+    @param regex A PHP preg pattern with delimiters and modifiers.
+    @param text  The text to search.
+    @return Whether Python's re finds the pattern in the text; the patterns
+            tested here mean the same in Python as in MySQL.
+    """
+    end = regex.rindex(regex[0])
+    flags = re.IGNORECASE if 'i' in regex[end + 1:] else 0
+    return re.search(regex[1:end], text, flags) is not None
+
+
+class TestExcludeEmptyCalls(unittest.TestCase):
+
+    def test_text_call_becomes_regex(self):
+        """A call given as text stops matching with empty parentheses."""
+        call = pattern('text', 'eval(')
+        build.exclude_empty_calls(call)
+        self.assertEqual(call.kind, 'regex')
+        self.assertFalse(matches(call.value, "eval()'d code on line 3"))
+        self.assertFalse(matches(call.value, 'eval( )'))
+        self.assertTrue(matches(call.value, "eval($_POST['x'])"))
+        self.assertTrue(matches(call.value, 'EVAL($x)'))
+
+    def test_function_definition_stays_text(self):
+        """A function definition is not a call and keeps its text form."""
+        definition = pattern('text', 'function systemLoad(')
+        build.exclude_empty_calls(definition)
+        self.assertEqual(definition.kind, 'text')
+        self.assertEqual(definition.value, 'function systemLoad(')
+
+    def test_each_alternative_call(self):
+        """Every call ending an alternative of a regex gets the exclusion."""
+        calls = pattern('regex', r'/\b(?:exec\(|passthru\()/i')
+        build.exclude_empty_calls(calls)
+        self.assertFalse(matches(calls.value, 'exec() and passthru()'))
+        self.assertTrue(matches(calls.value, 'passthru($command)'))
+        self.assertTrue(matches(calls.value, 'exec($command)'))
+
+    def test_call_in_the_middle_is_left_alone(self):
+        """A parenthesis followed by more of the pattern is unchanged."""
+        value = r'/base64_decode\(\$_POST/i'
+        call = pattern('regex', value)
+        build.exclude_empty_calls(call)
+        self.assertEqual(call.value, value)
+
+
+class TestExcludeWordPressEmbeds(unittest.TestCase):
+
+    # A post from another site, as WordPress stores its embed.
+    EMBED = '<iframe class="wp-embedded-content" sandbox="allow-scripts" ' \
+        'security="restricted" style="position: absolute; visibility: ' \
+        'hidden;" title="A post" src="https://blog.example.org/a-post/' \
+        'embed/#?secret=Ab12Cd34Ef" data-secret="Ab12Cd34Ef" width="600" ' \
+        'height="338"></iframe>'
+
+    def _hidden_iframe(self) -> str:
+        """
+        @return A hidden-iframe pattern with the WordPress embed exclusion.
+        """
+        hidden = pattern('regex', r'/<iframe[^>]*visibility:\s*hidden/i')
+        build.exclude_wordpress_embeds(hidden)
+        return hidden.value
+
+    def test_embed_is_left_alone(self):
+        """WordPress's own hidden embed no longer matches."""
+        self.assertFalse(matches(self._hidden_iframe(), self.EMBED))
+
+    def test_embed_in_json_is_left_alone(self):
+        """The embed with JSON-escaped quotes, as page builders store it."""
+        escaped = self.EMBED.replace('"', '\\"').replace('/', '\\/')
+        self.assertFalse(matches(self._hidden_iframe(), escaped))
+
+    def test_imitations_still_match(self):
+        """An iframe lacking any of the embed's attributes still matches."""
+        imitations = {
+                'class only': '<iframe class="wp-embedded-content" '
+                              'style="visibility:hidden" '
+                              'src="https://evil.example/"></iframe>',
+                'no sandbox': self.EMBED.replace(
+                    ' sandbox="allow-scripts"', ''
+                ),
+                'no secret': self.EMBED.replace('#?secret=Ab12Cd34Ef', ''),
+                'no data-secret': self.EMBED.replace(
+                    ' data-secret="Ab12Cd34Ef"', ''
+                )
+            }
+        for name, iframe in imitations.items():
+            with self.subTest(name):
+                self.assertTrue(matches(self._hidden_iframe(), iframe))
+
+    def test_other_patterns_are_unchanged(self):
+        """A pattern without an iframe tag is not touched."""
+        script = pattern('regex', r'/<script[^>]*src=/i')
+        build.exclude_wordpress_embeds(script)
+        self.assertEqual(script.value, r'/<script[^>]*src=/i')
+
+
+class TestRuleMatch(unittest.TestCase):
+
+    def test_regex_modifiers_become_flags(self):
+        """The modifiers i, m, s and x are kept as flags for re."""
+        self.assertEqual(
+                build.php_regex('#a.b#siu'),
+                {'pattern': 'a.b', 'flags': 'is'}
+            )
+
+    def test_no_flags_without_modifiers(self):
+        """A pattern without those modifiers has no flags."""
+        self.assertEqual(build.php_regex('/a/'), {'pattern': 'a'})
+
+    def test_ungreedy_modifier_makes_quantifiers_lazy(self):
+        """re has no U modifier, so + and * become lazy instead."""
+        self.assertEqual(
+                build.php_regex(r'/a+b*c+?\+/U'),
+                {'pattern': r'a+?b*?c+?\+'}
+            )
+
+    def test_bracket_delimiters(self):
+        """A pattern delimited by brackets ends at the closing bracket."""
+        self.assertEqual(
+                build.php_regex('{a/b}i'),
+                {'pattern': 'a/b', 'flags': 'i'}
+            )
+
+    def test_text_is_matched_literally_and_without_case(self):
+        """A text pattern becomes an escaped, case-insensitive regex."""
+        match = build.rule_match(pattern('text', 'eval(x.y'))
+        self.assertEqual(match['kind'], 'regex')
+        self.assertEqual(match['flags'], 'i')
+        self.assertTrue(re.search(match['pattern'], 'EVAL(X.Y', re.I))
+        self.assertFalse(re.search(match['pattern'], 'eval(xzy', re.I))
+
+    def test_bytes_match_any_value_with_case(self):
+        """A bytes pattern matches any of its values, case-sensitively."""
+        match = build.rule_match(pattern('bytes', ['ab', 'C+']))
+        self.assertEqual(match, {'kind': 'regex', 'pattern': r'ab|C\+'})
+
+    def test_hex_signature_is_kept(self):
+        """A hex signature is kept for db-scan to compare byte for byte."""
+        self.assertEqual(
+                build.rule_match(pattern('hex', '6162*6364')),
+                {'kind': 'hex', 'pattern': '6162*6364'}
+            )
+
+    def test_exceptions_and_option_name(self):
+        """Exceptions and an option name pattern come with their flags."""
+        self.assertEqual(
+                build.rule_match(pattern(
+                    'regex', '/a/', exceptions=['/b/i'],
+                    option_name='/^c$/'
+                )),
+                {
+                    'kind': 'regex',
+                    'pattern': 'a',
+                    'unless': [{'pattern': 'b', 'flags': 'i'}],
+                    'option_name': {'pattern': '^c$'}
+                }
+            )
+
+
+class TestRules(unittest.TestCase):
+
+    def test_one_rule_per_table(self):
+        """A pattern becomes one rule for each of its tables."""
+        rules = list(build.rules([
+                pattern('text', 'abc', tables=['posts', 'options'])
+            ]))
+        self.assertEqual(
+                [rule['tables'] for rule in rules],
+                [['posts'], ['options']]
+            )
+        self.assertEqual(rules[1]['pattern'], 'abc')
+        self.assertEqual(
+                (rules[0]['severity'], rules[0]['description'],
+                 rules[0]['source']),
+                ('failure', 'Test pattern', 'Test')
+            )
+
+    def test_list_values_are_deduplicated(self):
+        """A pattern whose value is a list builds rules like any other."""
+        rules = list(build.rules([
+                pattern('bytes', ['ab'], tables=['posts']),
+                pattern('bytes', ['ab'], tables=['posts'])
+            ]))
+        self.assertEqual(len(rules), 1)
+
+    def test_duplicates_are_dropped(self):
+        """The same pattern from two sources gives one set of rules."""
+        rules = list(build.rules([
+                pattern('text', 'abc', tables=['posts']),
+                pattern('text', 'abc', tables=['posts'])
+            ]))
+        self.assertEqual(len(rules), 1)
+
+    def test_ids_are_stable_and_ordered_by_severity(self):
+        """
+        IDs depend only on the pattern and table, and failures are below
+        200000000, where warnings start.
+        """
+        failure = pattern('text', 'abc', tables=['posts'])
+        warning = pattern('text', 'abd', build.WARNING, tables=['posts'])
+        first = [rule['id'] for rule in build.rules([failure, warning])]
+        second = [rule['id'] for rule in build.rules([warning, failure])]
+        self.assertEqual(first, list(reversed(second)))
+        self.assertTrue(100000000 <= first[0] < 200000000)
+        self.assertTrue(200000000 <= first[1] < 300000000)
+
+
+class TestAtomicGroups(unittest.TestCase):
+
+    def assert_same_matches(self, body: str, texts: List[str]) -> str:
+        """
+        @param body  A regular expression with atomic groups.
+        @param texts Texts to search with the expression and its rewrite.
+        @return The rewrite, after checking that it has no atomic group and
+                that, where re supports atomic groups, both find the same
+                match in each text.
+        """
+        rewritten = build.without_atomic_groups(body)
+        self.assertNotIn('(?>', rewritten)
+        compiled = re.compile(rewritten)
+        if sys.version_info >= (3, 11):
+            original = re.compile(body)
+            for text in texts:
+                with self.subTest(text=text):
+                    expected = original.search(text)
+                    found = compiled.search(text)
+                    self.assertEqual(
+                            expected.span() if expected else None,
+                            found.span() if found else None
+                        )
+        return rewritten
+
+    def test_no_backtracking_into_the_group(self):
+        """(?>a*)a takes every a and gives none back, so it never matches."""
+        rewritten = self.assert_same_matches('(?>a*)a', ['aaa', 'a', ''])
+        self.assertIsNone(re.search(rewritten, 'aaa'))
+        self.assertIsNotNone(re.search(build.without_atomic_groups(
+                '(?>a+)b'
+            ), 'aaab'))
+
+    def test_later_backreferences_are_renumbered(self):
+        """\\2 still names (c) once the rewrite adds a group before it."""
+        rewritten = self.assert_same_matches(
+                '(a)(?>b)(c)\\2\\1', ['abcca', 'abcba']
+            )
+        self.assertIsNotNone(re.search(rewritten, 'abcca'))
+        self.assertIsNone(re.search(rewritten, 'abcba'))
+
+    def test_nested_groups(self):
+        """An atomic group inside another is rewritten as well."""
+        self.assert_same_matches('x(?>a(?>b+)c)', ['xabbc', 'xac', 'xabb'])
+
+    def test_escaped_and_bracketed_parentheses_are_left_alone(self):
+        """\\(?> and [(?>] are not atomic groups."""
+        self.assertEqual(build.without_atomic_groups('\\(?>a'), '\\(?>a')
+        self.assertEqual(build.without_atomic_groups('[(?>]a'), '[(?>]a')
+        self.assertEqual(
+                build.without_atomic_groups('[]()](?>b)'),
+                '[]()](?:(?=(?P<atomic1>b))(?P=atomic1))'
+            )
+
+    def test_exploit_scanner_preg_replace_pattern(self):
+        """
+        The Exploit Scanner pattern for preg_replace's e modifier finds the
+        same calls after the rewrite.
+        """
+        body = (
+                'preg_replace\\s*\\(\\s*(["\'])(.).*(?<!\\\\)(?>\\\\\\\\)*'
+                '\\2([a-z]|\\\\x[0-9]{2})*(e|\\\\x65)([a-z]|\\\\x[0-9]{2})*'
+                '\\1'
+            )
+        regex = build.php_regex(f'#{body}#')
+        self.assertEqual(regex['pattern'], build.without_atomic_groups(body))
+        self.assert_same_matches(body, [
+                "preg_replace('/a/e', $b, $c)",
+                "preg_replace('/a/i', $b, $c)",
+                'preg_replace("/a\\\\\\\\/e", $b, $c)',
+                "preg_replace('#a#\\x65', $b, $c)"
+            ])
+        self.assertIsNotNone(
+                re.search(regex['pattern'], "preg_replace('/a/e', $b, $c)")
+            )
+        self.assertIsNone(
+                re.search(regex['pattern'], "preg_replace('/a/i', $b, $c)")
+            )

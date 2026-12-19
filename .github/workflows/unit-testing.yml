@@ -5,5 +5,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      - run: sudo apt-get update && sudo apt-get install -y python3-pymysql python3-requests
+      - run: sudo apt-get update && sudo apt-get install -y python3-pymysql python3-requests python3-cryptography
+      # The runner image has MySQL installed but stopped, with root's password
+      # set to root; the db-scan tests create their tables in wordfence_test.
+      - run: sudo systemctl start mysql.service
+      - run: mysql --user=root --password=root --execute='CREATE DATABASE wordfence_test'
       - run: python3 -m unittest
+        env:
+          WORDFENCE_TEST_DB_NAME: wordfence_test
+          WORDFENCE_TEST_DB_USER: root
+          WORDFENCE_TEST_DB_PASSWORD: root

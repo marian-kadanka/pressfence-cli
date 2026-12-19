@@ -50,19 +50,34 @@ class WordpressDatabaseConnection:
             for result in cursor:
                 yield result
             cursor.close()
-        except pymysql.MySQLError:
+        except pymysql.MySQLError as error:
             raise WordpressDatabaseException(
                     self.database,
                     'Failed to execute query'
-                )
+                ) from error
 
-    def query_literal(
+    def stream(
                 self,
                 query: str
             ) -> Generator[Dict[str, Any], None, None]:
-        return self.query(
-                query.replace('%', '%%')
-            )
+        """
+        Runs a query whose rows are read from the server as they are used,
+        so that a large table is never held in memory whole; the connection
+        takes no other query until the rows are all read.
+
+        @param query The query, run as written: % is not a placeholder.
+        """
+        try:
+            cursor = self.connection.cursor(pymysql.cursors.SSDictCursor)
+            cursor.execute(query)
+            for result in cursor:
+                yield result
+            cursor.close()
+        except pymysql.MySQLError as error:
+            raise WordpressDatabaseException(
+                    self.database,
+                    'Failed to execute query'
+                ) from error
 
     def get_column_types(
                 self,

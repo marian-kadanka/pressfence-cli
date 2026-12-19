@@ -1,6 +1,6 @@
 from wordfence.util.validation import ListValidator, DictionaryValidator, \
-    OptionalValueValidator
-from typing import Optional, Set, List
+    OptionalValueValidator, AllowedValueValidator
+from typing import Dict, Optional, Set, List
 import json
 
 
@@ -10,13 +10,28 @@ class DatabaseRule:
                 self,
                 identifier: int,
                 tables: Optional[Set[str]] = None,
-                condition: Optional[str] = None,
-                description: Optional[str] = None
+                match: Optional[Dict] = None,
+                description: Optional[str] = None,
+                severity: str = 'failure',
+                source: Optional[str] = None
             ):
+        """
+        @param identifier  The rule's ID.
+        @param tables      Tables the rule scans, without the site's prefix.
+        @param match       What the rule looks for: kind ('regex' or 'hex'),
+                           pattern, and the optional flags, unless and
+                           option_name, as in the rules file.
+        @param description What a match means.
+        @param severity    'failure' for code that is malicious wherever it
+                           is found, 'warning' for code worth a look.
+        @param source      The collection the rule's pattern comes from.
+        """
         self.identifier = identifier
         self.tables = tables
-        self.condition = condition
+        self.match = match
         self.description = description
+        self.severity = severity
+        self.source = source
 
     def __hash__(self):
         return hash(self.identifier)
@@ -69,7 +84,9 @@ class DatabaseRuleSet:
         except KeyError:
             pass  # There are no table rules
         rules.extend(self.global_rules)
-        return rules
+        # A row is reported under the first rule it matches, so the order
+        # has to be fixed: the default rules number failures below warnings.
+        return sorted(rules, key=lambda rule: rule.identifier)
 
     def get_targeted_tables(self) -> List[str]:
         return self.table_rules.keys()
@@ -91,40 +108,53 @@ class DatabaseRuleSet:
                 self.remove_rule(rule_id)
 
 
+# A regular expression for Python's re, with flags among i, m, s and x.
+REGEX_VALIDATOR = DictionaryValidator({
+        'pattern': str,
+        'flags': str
+    }, optional_keys={'flags'})
+
 JSON_VALIDATOR = ListValidator(
         DictionaryValidator({
                 'id': int,
                 'tables': ListValidator(str),
-                'condition': str,
-                'description': OptionalValueValidator(str)
-            }, optional_keys={'description'})
+                'kind': AllowedValueValidator({'regex', 'hex'}),
+                'pattern': str,
+                'flags': str,
+                'unless': ListValidator(REGEX_VALIDATOR),
+                'option_name': REGEX_VALIDATOR,
+                'severity': AllowedValueValidator({'failure', 'warning'}),
+                'description': OptionalValueValidator(str),
+                'source': str
+            }, optional_keys={
+                'flags', 'unless', 'option_name', 'description', 'source'
+            })
     )
 
+# The keys of a rule that say what it looks for.
+MATCH_KEYS = ('kind', 'pattern', 'flags', 'unless', 'option_name')
 
-def parse_database_rules(
-            data,
-            pre_validated: bool = False,
-            rule_set: Optional[DatabaseRuleSet] = None
-        ) -> DatabaseRuleSet:
-    if not pre_validated:
-        JSON_VALIDATOR.validate(data)
-    if rule_set is None:
-        rule_set = DatabaseRuleSet()
+
+def parse_database_rules(data) -> DatabaseRuleSet:
+    JSON_VALIDATOR.validate(data)
+    rule_set = DatabaseRuleSet()
     for rule_data in data:
         rule = DatabaseRule(
                 identifier=rule_data['id'],
                 tables=rule_data['tables'],
-                condition=rule_data['condition'],
-                description=rule_data['description']
+                match={
+                    key: rule_data[key]
+                    for key in MATCH_KEYS if key in rule_data
+                },
+                description=rule_data.get('description'),
+                severity=rule_data['severity'],
+                source=rule_data.get('source')
             )
         rule_set.add_rule(rule)
     return rule_set
 
 
-def load_database_rules(
-            path: bytes,
-            rule_set: Optional[DatabaseRuleSet] = None
-        ) -> DatabaseRuleSet:
+def load_database_rules(path: bytes) -> DatabaseRuleSet:
     with open(path, 'rb') as file:
         data = json.load(file)
-    return parse_database_rules(data, rule_set=rule_set)
+    return parse_database_rules(data)

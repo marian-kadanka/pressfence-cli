@@ -1,7 +1,9 @@
+import json
+import uuid
 from typing import List, Optional, Dict
 
 from wordfence.databasescanning.scanner import DatabaseScanResult
-from wordfence.util.terminal import Color, escape, RESET
+from wordfence.util.terminal import Color, escape, ESC, RESET
 from wordfence.util.json import safe_json_encode
 from ..reporting import ReportManager, ReportColumnEnum, ReportFormatEnum, \
     ReportRecord, Report, ReportFormat, ReportColumn, ReportEmail, \
@@ -13,11 +15,36 @@ from ..context import CliContext
 from ..email import Mailer
 
 
+def describe_row(row: Dict) -> str:
+    """
+    @param row A reported row, by lowercased column name.
+    @return What the row is, such as 'post 53500: Cookies ENG' or
+            'option ShortPixel-notices'.
+    """
+    if 'option_name' in row:
+        return f"option {row['option_name']}"
+    if 'post_title' in row:
+        return f"post {row['id']}: {row['post_title']}"
+    if 'post_id' in row:
+        return f"post {row['post_id']} meta {row['meta_key']}"
+    if 'user_id' in row:
+        return f"user {row['user_id']} meta {row['meta_key']}"
+    if 'term_taxonomy_id' in row:
+        return f"{row['taxonomy']} term {row['term_id']} description"
+    if 'term_id' in row:
+        return f"term {row['term_id']} meta {row['meta_key']}"
+    if 'comment_id' in row:
+        return f"comment {row['comment_id']}"
+    return ''
+
+
 class DatabaseScanReportColumn(ReportColumnEnum):
+    SEVERITY = 'severity', lambda record: record.result.rule.severity
     TABLE = 'table', lambda record: record.result.table
     RULE_ID = 'rule_id', lambda record: record.result.rule.identifier
     RULE_DESCRIPTION = 'rule_description', \
         lambda record: record.result.rule.description
+    RECORD = 'record', lambda record: describe_row(record.result.row)
     ROW = 'row', lambda record: safe_json_encode(record.result.row)
 
 
@@ -25,11 +52,35 @@ class HumanReadableWriter(BaseHumanReadableWriter):
 
     def format_record(self, record) -> str:
         result = record.result
+        # Color.YELLOW is the orange the output has always used.
+        color = Color.YELLOW if result.rule.severity == 'failure' \
+            else Color.WHITE
+        row = safe_json_encode(result.row)
+        if result.match is not None:
+            column, start, end = result.match
+            value = result.row.get(column)
+            if isinstance(value, str):
+                # The row is encoded with a marker in place of the matched
+                # column, which is then put back with the match in white on
+                # red, each piece escaped as JSON escapes it.
+                marker = uuid.uuid4().hex
+                row = safe_json_encode({**result.row, column: marker})
+                row = row.replace(json.dumps(marker), (
+                        '"' + json.dumps(value[:start])[1:-1]
+                        + f'{ESC}[1;37;41m'
+                        + json.dumps(value[start:end])[1:-1]
+                        + f'{ESC}[49m' + escape(color)
+                        + json.dumps(value[end:])[1:-1] + '"'
+                    ), 1)
         return (
-                escape(Color.YELLOW)
+                escape(color)
                 + 'Suspicious database record found in table '
-                f'"{result.table}" matching rule "{result.rule.description}"'
-                ': ' + safe_json_encode(record.result.row) + RESET
+                f'"{result.table}" matching rule '
+                f'"{result.rule.severity.capitalize()}: '
+                f'{result.rule.description}"'
+                ': ' + row + RESET
+                # An empty line after each finding sets it apart from the next.
+                + '\n'
             )
 
 
@@ -63,8 +114,7 @@ class DatabaseScanReport(Report):
                 columns: List[ReportColumn],
                 email_addresses: List[str],
                 mailer: Optional[Mailer],
-                write_headers: bool = False,
-                only_unremediated: bool = False
+                write_headers: bool = False
             ):
         super().__init__(
                 format,
