@@ -1,6 +1,8 @@
 ## Vulnerability Scanning Contents
 
-Documentation for the `wordfence vuln-scan` subcommand
+Documentation for the `pressfence vuln-scan` subcommand
+
+`vuln-scan` needs a Wordfence Intelligence API key, given with `--api-key` or as `api_key` in the [configuration file](../Configuration.md#pressfence-cliini).
 
 - [Subcommand Configuration](Configuration.md)
 - [Examples](Examples.md)

@@ -1,6 +1,6 @@
 # Database Scan Configuration
 
-Database scanning can be configured using either command line arguments, the [INI file](../Configuration.md#wordfence-cliini), or a combination of both.
+Database scanning can be configured using either command line arguments, the [INI file](../Configuration.md#pressfence-cliini), or a combination of both.
 
 ## Command Line Arguments
 
@@ -16,16 +16,17 @@ Database scanning can be configured using either command line arguments, the [IN
 - `--read-stdin`: Force reading database configuration paths from stdin. When stdin is not a terminal, the command automatically reads paths without specifying this flag.
 - `-s`, `--path-separator`: Separator used when reading paths from stdin. Defaults to the null byte (`AA==` in base64 form).
 - `--require-database`: Error if no databases are provided. This is automatically enforced when running interactively.
-- `-S`, `--locate-sites`: Scan one or more filesystem paths for `wp-config.php` files and extract database credentials automatically.
+- `-S`, `--locate-sites`: Scan one or more filesystem paths for `wp-config.php` files and extract database credentials automatically. The credentials are read with Wordfence CLI's own PHP parser, which fails on some `wp-config.php` files, for example on the `@` of `@ini_set(…)`; give the credentials with `-u`, `-D`, `-x` and `--password-env` instead, as in the [examples](Examples.md#scanning-a-site-with-credentials-read-by-wp-cli).
 - `--allow-nested`: Permit nested WordPress installations when locating sites. Enabled by default.
 - `--allow-io-errors`: Continue locating sites when IO errors occur. Enabled by default.
-- `--use-remote-rules`: Pull the latest database scanning rules from the Wordfence API. Enabled by default.
-- `-R`, `--rules-file`: Path to a JSON rules file to merge into the database rule set. May be provided multiple times.
+- `-w`, `--workers`: Number of processes matching rows against the rules at the same time, each on its own CPU core. Defaults to 1.
+- `--include-revisions`: Also scan post revisions and their postmeta. By default only autosaves are scanned among revisions, because WordPress renders no other revision on a page. (use `--no-include-revisions` to disable)
+
 - `-e`, `--exclude-rules`: Rule IDs to ignore when scanning. Accepts comma-delimited lists and repeated flags.
 - `-i`, `--include-rules`: Rule IDs to include when scanning. Accepts comma-delimited lists and repeated flags.
 - `--output`: Write results to stdout (default when `--output-path` is not set).
 - `--output-path`: Destination file for scan results.
-- `--output-columns`: Comma-delimited list of columns to include in the output. Available columns: `table`, `rule_id`, `rule_description`, `row`. Column customization is supported for `csv`, `tsv`, `null-delimited`, and `line-delimited` formats.
+- `--output-columns`: Comma-delimited list of columns to include in the output. Available columns: `severity`, `table`, `rule_id`, `rule_description`, `record` (what the row is, such as `post 53500: Cookies ENG` or `option ShortPixel-notices`), `row`. Column customization is supported for `csv`, `tsv`, `null-delimited`, and `line-delimited` formats.
 - `-m`, `--output-format`: Output format for results. Supported values: `human` (default), `csv`, `tsv`, `null-delimited`, `line-delimited`.
 - `--output-headers`: Include column headers in formats that support them (`csv`, `tsv`, `null-delimited`, `line-delimited`).
 
@@ -42,15 +43,13 @@ path_separator = <separator>
 # Controls whether or not output is written to stdout
 output = [on|off]
 output_path = <path to which to write results>
-# Comma-delimited list of columns to include in output (`table`, `rule_id`, `rule_description`, `row`)
+# Comma-delimited list of columns to include in output (`severity`, `table`, `rule_id`, `rule_description`, `record`, `row`)
 output_columns = <columns>
 output_format = [human|csv|tsv|null-delimited|line-delimited]
 # Whether to include headers in output
 output_headers = [on|off]
 allow_nested = [on|off]
 allow_io_errors = [on|off]
-use_remote_rules = [on|off]
-rules_file = <path>
 # Comma-delimited list of rule IDs
 exclude_rules = <rules>
 include_rules = <rules>

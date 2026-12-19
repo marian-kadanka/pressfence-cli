@@ -1,65 +1,78 @@
-# Wordfence CLI
+# Pressfence CLI
 
-> [!WARNING]
-> Wordfence CLI is no longer available for new Free or Premium licenses.
-> The Free version of WF-CLI will reach end-of-life on October 14th, 2026. Existing Free licenses will cease to be valid on that date and the Free version will no longer be supported.
-> Existing Wordfence CLI Premium licenses will remain active and supported until their current license term expires. Premium licenses will not be renewed after expiration, and no new Premium licenses will be issued going forward.
-> Current Premium customers may continue to access support, documentation, and applicable downloads through the end of their active license term.
+Pressfence CLI is a fork of [Wordfence CLI](https://github.com/wordfence/wordfence-cli) for one job: checking WordPress sites from the command line, for example from a cron job, for two things:
 
- Wordfence CLI is an open source, high performance, multi-process security scanner, written in Python, that quickly scans network filesystems to detect PHP/other malware and WordPress vulnerabilities. CLI is parallelizable, can be scheduled, can accept input via pipe, and can pipe output to other commands.
+- plugins, themes and WordPress core with known vulnerabilities (`vuln-scan`), checked against the [Wordfence Intelligence](https://www.wordfence.com/threat-intel/) vulnerability feed;
+- malicious code stored in the sites' databases (`db-scan`), checked against rules built from free malware pattern collections.
+
+Wordfence ended Wordfence CLI's Free licenses on 14 October 2026 and issues no new licenses. The original CLI cannot run any scan without one: it validates the license with Wordfence's license server, and downloads the vulnerability feed, the malware signatures and the database rules through it. This fork needs no license.
+
+## What this fork changes
+
+- **`vuln-scan` uses a Wordfence Intelligence API key** instead of a license: `--api-key` on the command line or `api_key = …` in the configuration file. Keys are created under Account > Integrations on wordfence.com. The API allows each key very few requests, so the fork sends none to check the key: the feed is downloaded once and kept in the cache for a day.
+- **No license is checked or needed** by any command, and the end-of-life warning and the license prompt are gone.
+- **`db-scan` is a rewrite of our own.** Only the command-line side is the original's: how databases and their credentials are found, and the report formats. What it looks for, how it looks and what it reports are new:
+  - Its rules are built by [`scripts/build-db-scan-rules.py`](scripts/build-db-scan-rules.py) from free pattern collections, listed with their licenses in [`NOTICE.md`](wordfence/databasescanning/rules/NOTICE.md), plus patterns written for this fork from published analyses of real database injections. The built rules are committed in [`default-rules.json`](wordfence/databasescanning/rules/default-rules.json).
+  - Rows are read from MySQL and matched in Python, in as many processes as `--workers` sets, so no value is too long to check.
+  - It reads post content, titles and excerpts, postmeta, options, comments, user and term meta, and term descriptions, on every site of a multisite network.
+  - It skips post revisions other than autosaves unless `--include-revisions` is given.
+  - Each finding has a severity, failure or warning, and the report can name the row (`post 53500: Cookies ENG`, `option ShortPixel-notices`); the full output highlights the matched text.
+- **Commands removed:** `malware-scan`, `remediate`, `configure` and `terms`; see below.
+
+See the [db-scan documentation](docs/db-scan/README.md) for how it works and its options.
 
 ## Installation
 
-We have a number of installation methods to install Wordfence CLI in our [installation documentation](docs/Installation.md) which we'd recommend reviewing to get you scanning for malware in as few steps as possible. 
+Each release on the [Releases page](https://github.com/marian-kadanka/pressfence-cli/releases) carries a Debian package, an RPM package for Enterprise Linux 9, a standalone executable for 64-bit x86 Linux and a Python wheel. On Debian or Ubuntu, for example:
 
-We recommend installing using `pip`:
+	wget https://github.com/marian-kadanka/pressfence-cli/releases/latest/download/pressfence.deb
+	sudo apt install ./pressfence.deb
+	pressfence version
 
-	pip install wordfence
-
-If you'd like to install Wordfence CLI manually or use CLI for development, you can clone the GitHub repo to your local environment:
-
-	git clone git@github.com:wordfence/wordfence-cli.git
-	cd ./wordfence-cli
-	pip install .
-	python main.py version
+[Installation](docs/Installation.md) covers every package, and installing from a checkout of this repository. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
 
 ### Requirements
 
 - Python >= 3.8
-- The C library `libpcre` >= 8.38
 - Python packages:
-	- `packaging` >= 21.0 
+	- `packaging` >= 21.0
 	- `requests` >= 2.3
-	- `mysql-connector-python` >= 8.0
+	- `pymysql` >= 0.9.3
 
 ## Usage
 
-You can run `wordfence help` for a full list of options that can be passed to Wordfence CLI. Read more about the [configuration options](docs/Configuration.md) that can be passed to Wordfence CLI.
-
-#### Scanning a directory for malware
-
-Recursively scanning the `/var/www` directory for malware:
-
-	wordfence malware-scan /var/www
-
-A [full list of examples for the malware scan](docs/malware-scan/Examples.md) is included in our documentation.
+You can run `pressfence help` for a full list of options that can be passed to Pressfence CLI. Read more about the [configuration options](docs/Configuration.md) that can be passed to Pressfence CLI.
 
 #### Scanning a WordPress installation for vulnerabilities
 
-Scanning the `/var/www/wordpress` directory for vulnerabilities. 
+Scanning the `/var/www/wordpress` directory for vulnerabilities:
 
-	wordfence vuln-scan /var/www/wordpress
+	pressfence vuln-scan --api-key <your API key> /var/www/wordpress
 
 A [full list of examples for the vulnerability scan](docs/vuln-scan/Examples.md) is included in our documentation.
 
+#### Scanning a WordPress database for malicious code
+
+Scanning the database of the site at `/var/www/wordpress`, with its credentials read by WP-CLI, in 8 processes, listing one line per finding:
+
+	site=/var/www/wordpress; WF_DB_PASSWORD="$(wp --path=$site config get DB_PASSWORD)" pressfence db-scan -w 8 -u "$(wp --path=$site config get DB_USER)" -D "$(wp --path=$site config get DB_NAME)" -x "$(wp --path=$site db prefix)" --password-env WF_DB_PASSWORD -m csv --output-columns severity,table,record,rule_description
+
+More [examples for the database scan](docs/db-scan/Examples.md) are included in our documentation.
+
+## Removed commands
+
+Pressfence CLI has no `malware-scan`, `remediate`, `configure` and `terms` commands:
+
+- `malware-scan` scanned files with Wordfence's malware signatures, which come from the license server. Other free tools do its job: [AMWScan (PHP Antimalware Scanner)](https://github.com/marcocesarato/PHP-Antimalware-Scanner) scans PHP files for malicious code. [Linux Malware Detect](https://github.com/rfxn/linux-malware-detect), [ClamAV](https://github.com/Cisco-Talos/clamav) and [YARA](https://github.com/VirusTotal/yara), with the web shell rules from [Neo23x0/signature-base](https://github.com/Neo23x0/signature-base), scan files of any kind, PHP included.
+- `remediate` restored files from originals served by the license server. WP-CLI does the same: `wp core verify-checksums` and `wp plugin verify-checksums` find the files that differ from the originals. `wp core download --version=<version> --skip-content --force`, `wp plugin install <slug> --version=<version> --force` and `wp theme install <slug> --version=<version> --force` restore them. Like `remediate`, this works only for WordPress core and for plugins and themes hosted on wordpress.org.
+- `configure` only wrote the API key and the cache directory into the configuration file, and the original then required a configuration before any scan would run. Every command now runs without one: give `--api-key` to `vuln-scan`, or write `api_key = …` into `~/.config/pressfence/pressfence-cli.ini` yourself.
+- `terms` printed the Wordfence CLI License Terms and Conditions, downloaded from the license server, and the `--accept-terms` option accepted them when the license server reported that they had changed. They are the terms of Wordfence's license for Wordfence CLI, and Pressfence CLI never contacts the license server, so the command and the option are gone. The terms are still published at https://www.wordfence.com/wordfence-cli-license-terms-and-conditions/.
+
 ## Documentation
 
-The full documentation for Wordfence CLI can be found [here](docs/) which includes installation instructions, configuration options, detailed examples, and frequently asked questions.
+The full documentation for Pressfence CLI can be found [here](docs/) which includes installation instructions, configuration options, detailed examples, and frequently asked questions.
 
 ## License
 
-Wordfence CLI is open source, licensed under GPLv3. The license can be found [here](LICENSE).
+Pressfence CLI, like Wordfence CLI, is open source, licensed under GPLv3. The license can be found [here](LICENSE).
 
-## Contributing
-
-See [our contribution guidelines](CONTRIBUTING.md).

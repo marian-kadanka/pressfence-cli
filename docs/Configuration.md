@@ -1,12 +1,6 @@
 # Configuration
 
-Configuration can be set through command line arguments, or configured globally through the `wordfence-cli.ini` file. Once Wordfence CLI is installed, we recommend running `wordfence configure` to interactively configure Wordfence CLI's global options.
-
-## `wordfence configure` Command Line Arguments
-
-- `-o`, `--overwrite`: Overwrite any existing configuration file without prompting
-- `-w`, `--workers`: Specify the number of worker processes to use for malware scanning
-- `-D`, `--default`: Automatically accept the default values for any options that are not explicitly specified
+Configuration can be set through command line arguments, or globally in the `pressfence-cli.ini` file (by default `~/.config/pressfence/pressfence-cli.ini`), for example `api_key = …` in its `[DEFAULT]` section.
 
 ## Global Command Line Arguments
 
@@ -14,15 +8,13 @@ These arguments apply to all subcommands.
 
 **General Options:**
 
-- `-c`, `--configuration`: Path to a configuration INI file to use. (default: `~/.config/wordfence/wordfence-cli.ini`)
-- `-l`, `--license`: Specify the license to use.
-- `--version`: Display the version of Wordfence CLI.
+- `-c`, `--configuration`: Path to a configuration INI file to use. (default: `~/.config/pressfence/pressfence-cli.ini`)
+- `--api-key`: Wordfence Intelligence API key, which `vuln-scan` needs to download the vulnerability feed. Keys are created under Account > Integrations on wordfence.com. The key is not checked with a request of its own, because the API allows each key very few requests.
+- `--version`: Display the version of Pressfence CLI.
 - `-h`, `--help`: Display help information.
-- `--accept-terms`: Automatically accept the terms required to invoke the specified command. The latest terms can be viewed using the `wordfence terms` command  and found at [https://www.wordfence.com/wordfence-cli-license-terms-and-conditions/](https://www.wordfence.com/wordfence-cli-license-terms-and-conditions/ "Wordfence CLI License Terms and Conditions - Wordfence"). Register to receive updated Wordfence CLI Terms of Service via email at [https://www.wordfence.com/products/wordfence-cli/#terms](https://www.wordfence.com/products/wordfence-cli/#terms "Wordfence CLI - Wordfence"). Join our WordPress Security mailing list at [https://www.wordfence.com/subscribe-to-the-wordfence-email-list/](https://www.wordfence.com/subscribe-to-the-wordfence-email-list/ "Get WordPress Security Alerts and Product Updates - Wordfence") to get security alerts, news, and research directly to your inbox.
 
 **Output Control:**
 
-- `--banner`: Display the Wordfence banner in command output when running in a TTY/terminal. (use `--no-banner` to disable)
 - `--color`: Enable ANSI escape sequences in output.
 
 **Email:**
@@ -46,22 +38,21 @@ These arguments apply to all subcommands.
 
 **Caching:**
 
-- `--cache-directory`: A path to use for cache files. (default: `~/.cache/wordfence`)
+- `--cache-directory`: A path to use for cache files. (default: `~/.cache/pressfence`)
 - `--cache`: Enable caching. Caching is enabled by default. (use `--no-cache` to disable)
 - `--purge-cache`: Purge any existing values from the cache.
 
-## wordfence-cli.ini
+## pressfence-cli.ini
 
-By default, the configuration file will reside at `~/.config/wordfence/wordfence-cli.ini`. This INI file is best suited for global configuration options for Wordfence CLI. The license is the only item that's typically configured here.
+By default, the configuration file will reside at `~/.config/pressfence/pressfence-cli.ini`. This INI file is best suited for global configuration options for Pressfence CLI. The API key is the item typically configured here.
 
 ### Global INI Options
 
 ```ini
 [DEFAULT]
-license = <your license key>
+api_key = <your Wordfence Intelligence API key>
 verbose = [on|off]
 debug = [on|off]
-banner = [on|off]
 quiet = [on|off]
 email = <recipient email address for reports>
 email_from = <sender email address for reports>

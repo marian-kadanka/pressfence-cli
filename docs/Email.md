@@ -1,10 +1,10 @@
 # Email
 
-Wordfence CLI can be configured to send a summary of scan results (both the malware scan and the vulnerability scan) to an email address. The email will only send when the scan actually finds something, for instance a file contains malware, or a WordPress plugin has a vulnerability. An email will also not be sent in the event a scan fails. We recommend reviewing scan findings regularly.
+Pressfence CLI can be configured to send a summary of scan results (the vulnerability scan and the database scan) to an email address. The email will only send when the scan actually finds something, for instance a WordPress plugin has a vulnerability, or a database row matches a malware rule. An email will also not be sent in the event a scan fails. We recommend reviewing scan findings regularly.
 
 ## Configuration
 
-The following command line arguments can be supplied to either the malware scan or the vulnerability scan to tell CLI how to send email. If using SMTP, we recommend storing the configuration in the INI rather than supplying credentials as command line parameters.
+The following command line arguments can be supplied to either the vulnerability scan or the database scan to tell CLI how to send email. If using SMTP, we recommend storing the configuration in the INI rather than supplying credentials as command line parameters.
 
 - `-E`, `--email`: Email address(es) to which to send reports.
 	* `--email-from`: The From address to use when sending emails. If not specified, the current username and hostname will be used.

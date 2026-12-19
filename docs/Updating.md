@@ -1,39 +1,35 @@
 # Updating your Installation
 
-## Updating with `pip` 
+Pressfence CLI checks once a day whether a newer release is on the [Releases page](https://github.com/marian-kadanka/pressfence-cli/releases), and if so prints "A newer version of Pressfence CLI is available!". Update the way you [installed it](Installation.md):
 
-Use the following to update to the latest release of Wordfence CLI:
+## Debian package
 
-	pip install --upgrade wordfence
+Download the new package and install it over the old one:
 
-## Binaries
+	wget https://github.com/marian-kadanka/pressfence-cli/releases/latest/download/pressfence.deb
+	sudo apt install ./pressfence.deb
 
-The releases page in GitHub will have the most recently available binaries for download:
+## RPM package
 
-[https://github.com/wordfence/wordfence-cli/releases](https://github.com/wordfence/wordfence-cli/releases)
+Download the new package and install it over the old one:
 
-The binary files are in the format `wordfence_yyyy.tar.gz` where `yyyy` is the CPU architecture. The following example uses `AMD64` as the architecture. 
+	wget https://github.com/marian-kadanka/pressfence-cli/releases/latest/download/pressfence-el9.rpm
+	sudo dnf install ./pressfence-el9.rpm
 
-We recommend verifying the authenticity of the download prior to extracting the archive. You can do this by following [the steps outlined in the installation document](Installation.md#verifying-the-authenticity-of-a-release-asset) prior to following the rest of these updating steps. 
+## Standalone executable
 
-Extract the binary:
+Download and extract the new executable, and copy it over the old one:
 
-	tar xvzf wordfence_amd64.tar.gz
+	wget https://github.com/marian-kadanka/pressfence-cli/releases/latest/download/pressfence_amd64.tar.gz
+	tar xzf pressfence_amd64.tar.gz
+	sudo cp pressfence /usr/local/bin/
 
-Verify the binary works correctly on your system:
+## Python wheel with `pipx`
 
-	./wordfence version
+Copy the link of the new release's `.whl` file from the Releases page, and install it over the old one:
 
-You should see output similar to this:
+	pipx install --force <link of the .whl file>
 
-	Wordfence CLI 2.0.1
+## From a checkout of this repository
 
-Copy the binary to the path you've installed your existing Wordfence CLI binary.
-
-## Docker
-
-If you've followed our [installation instructions for Docker](Installation.md#docker), you can `cd` into the source code directory and run `git pull` to fetch the latest version. The `main` branch is kept up-to-date with the most recent stable release.
-
-## Manual Installation
-
-Updating a manual/development installation can be done by using `git pull` in the source code directory. The `main` branch is kept up-to-date with the most recent stable release.
+Run `git pull` in the checkout. An installation made with `pipx install --editable .` runs the code in the checkout, so nothing else is needed. After an installation made with `pip install .`, run that command again; after a [Docker](Installation.md#docker) build, build the image again.
