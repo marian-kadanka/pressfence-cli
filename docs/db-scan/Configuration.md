@@ -20,7 +20,7 @@ Database scanning can be configured using either command line arguments, the [IN
 - `--allow-nested`: Permit nested WordPress installations when locating sites. Enabled by default.
 - `--allow-io-errors`: Continue locating sites when IO errors occur. Enabled by default.
 - `-w`, `--workers`: Number of processes matching rows against the rules at the same time, each on its own CPU core. Defaults to 1.
-- `--include-revisions`: Also scan post revisions and their postmeta. By default only autosaves are scanned among revisions, because WordPress renders no other revision on a page. (use `--no-include-revisions` to disable)
+- `--include-revisions`: Also scan post revisions and their postmeta. By default only autosaves are scanned among revisions, because WordPress renders no other revision on a page; Wordfence CLI's `db-scan` scanned every post. (use `--no-include-revisions` to disable)
 
 - `-e`, `--exclude-rules`: Rule IDs to ignore when scanning. Accepts comma-delimited lists and repeated flags.
 - `-i`, `--include-rules`: Rule IDs to include when scanning. Accepts comma-delimited lists and repeated flags.
