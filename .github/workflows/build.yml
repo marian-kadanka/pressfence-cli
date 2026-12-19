@@ -1,42 +1,48 @@
-name: "Wordfence CLI build"
+name: "Pressfence CLI build"
 
+# A tag such as v1.0.0 builds the packages and publishes them as a release.
+# Started by hand from the Actions tab, the workflow only builds them.
 on:
-  push: 
+  push:
     tags:
       - "v*.*.*"
   workflow_dispatch:
-    inputs:
 
 jobs:
-  linux_standalone_build:
-    name: Linux standalone build
+  version_check:
+    name: Version check
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include:
-          - arch: amd64
-          - arch: arm64
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-      # Set up QEMU to support additional platforms
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@2b82ce82d56a2a04d2637cd93a637ae1b359c0a7 # v2.2.0
+      - name: Compare the tag with wordfence/version.py
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          VERSION=$(python3 -c 'from wordfence import version; print(version.__version__)')
+          if [ "v${VERSION}" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $VERSION in wordfence/version.py"
+            exit 1
+          fi
+  linux_standalone_build:
+    name: Linux standalone build
+    needs: version_check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
       - name: Docker build
-        run: ./docker/build/host-refresh.sh "$GITHUB_WORKSPACE" "$ARCHITECTURE" standalone
-        env:
-          ARCHITECTURE: ${{ matrix.arch }}
+        run: ./docker/build/host-refresh.sh "$GITHUB_WORKSPACE" amd64 standalone
       - name: Docker run
-        run: ./docker/build/host-build.sh "$GITHUB_WORKSPACE" "$ARCHITECTURE" standalone
-        env:
-          ARCHITECTURE: ${{ matrix.arch }}
+        run: ./docker/build/host-build.sh "$GITHUB_WORKSPACE" amd64 standalone
       - name: Upload artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: wordfence_cli_${{ matrix.arch }}
-          path: ${{ github.workspace }}/docker/build/volumes/output/wordfence_*.tar.gz
+          name: pressfence_cli_amd64
+          path: ${{ github.workspace }}/docker/build/volumes/output/pressfence_amd64.tar.gz
+          if-no-files-found: error
   deb_build:
     name: deb build
+    needs: version_check
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -48,10 +54,12 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: wordfence_cli_deb
-          path: ${{ github.workspace }}/docker/build/volumes/output/wordfence.deb
+          name: pressfence_cli_deb
+          path: ${{ github.workspace }}/docker/build/volumes/output/pressfence.deb
+          if-no-files-found: error
   rpm_build:
     name: RPM build
+    needs: version_check
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -63,10 +71,12 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: wordfence_cli_rpm_el9
-          path: ${{ github.workspace }}/docker/build/volumes/output/wordfence-el9.rpm
+          name: pressfence_cli_rpm_el9
+          path: ${{ github.workspace }}/docker/build/volumes/output/pressfence-el9.rpm
+          if-no-files-found: error
   python_build:
     name: Python build
+    needs: version_check
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -75,58 +85,37 @@ jobs:
         uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4.9.1
         with:
           python-version: '3.8'
-      - name: Transform readme
-        run: ./scripts/transform-readme.py README.md ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/
       - name: Python build
         run: |
           pip install build~=0.10
-          python3 -m build
+          python3 -m build --wheel
       - name: Upload artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: wordfence_cli_python
-          path: |
-            ${{ github.workspace }}/dist/*.tar.gz
-            ${{ github.workspace }}/dist/*.whl
-            ${{ github.workspace }}/dist/*.sha256
-            ${{ github.workspace }}/dist/*.asc
-  generate_checksums:
-    name: Generate checksums
-    runs-on: ubuntu-24.04
+          name: pressfence_cli_python
+          path: ${{ github.workspace }}/dist/*.whl
+          if-no-files-found: error
+  github_release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/')
     needs:
       - linux_standalone_build
       - deb_build
       - rpm_build
       - python_build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-      - name: Create checksums
-        run: |
-          touch checksums.txt
-          for artifact in \
-            wordfence_cli_amd64 \
-            wordfence_cli_arm64 \
-            wordfence_cli_deb \
-            wordfence_cli_rpm_el9 \
-            wordfence_cli_python
-          do
-            pushd "$artifact"
-            sha256sum * >> ../checksums.txt
-            popd
-          done
-          cat checksums.txt
-      - name: Import GPG key
-        uses: crazy-max/ghaction-import-gpg@e89d40939c28e39f97cf32126055eeae86ba74ec # v6.3.0
+      - name: Create release
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
         with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - name: Sign checksums file
-        run: gpg --detach-sign --armor --local-user '=Wordfence <opensource@wordfence.com>' checksums.txt
-      - name: Upload checksums and signature
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: wordfence_cli_checksums
-          path: |
-            ${{ github.workspace }}/checksums.txt
-            ${{ github.workspace }}/checksums.txt.asc
+          files: |
+            pressfence_cli_amd64/*.tar.gz
+            pressfence_cli_deb/*.deb
+            pressfence_cli_rpm_el9/*.rpm
+            pressfence_cli_python/*.whl
+          tag_name: ${{ github.ref_name }}
+          draft: false
