@@ -30,6 +30,13 @@ Copy the link of the new release's `.whl` file from the Releases page, and insta
 
 	pipx install --force <link of the .whl file>
 
+## From GitHub with `pipx`
+
+Install again over the old copy, with the same URL to get the latest `main` branch, or with the new release's tag at the end, for example `@v1.0.1`:
+
+	pipx install --force git+https://github.com/marian-kadanka/pressfence-cli.git
+	pipx install --force git+https://github.com/marian-kadanka/pressfence-cli.git@v1.0.1
+
 ## From a checkout of this repository
 
 Run `git pull` in the checkout. An installation made with `pipx install --editable .` runs the code in the checkout, so nothing else is needed. After an installation made with `pip install .`, run that command again; after a [Docker](Installation.md#docker) build, build the image again.

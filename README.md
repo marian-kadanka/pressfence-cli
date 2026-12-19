@@ -29,7 +29,11 @@ Each release on the [Releases page](https://github.com/marian-kadanka/pressfence
 	sudo apt install ./pressfence.deb
 	pressfence version
 
-[Installation](docs/Installation.md) covers every package, and installing from a checkout of this repository. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
+With [pipx](https://pipx.pypa.io/), it installs straight from this repository on GitHub, on any system with Python 3.8 or later:
+
+	pipx install git+https://github.com/marian-kadanka/pressfence-cli.git
+
+[Installation](docs/Installation.md) covers every package, installing a particular release with pipx, and installing from a checkout of this repository. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
 
 ### Requirements
 

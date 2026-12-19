@@ -59,6 +59,16 @@ Then copy it to a directory on your `PATH`, for example:
 
 	pipx install <link of the .whl file>
 
+## From GitHub with `pipx`
+
+pipx can also build and install Pressfence CLI straight from this repository on GitHub, without downloading anything first. This installs the `main` branch:
+
+	pipx install git+https://github.com/marian-kadanka/pressfence-cli.git
+
+To install a particular release instead, add its tag to the end of the URL, for example `@v1.0.0`:
+
+	pipx install git+https://github.com/marian-kadanka/pressfence-cli.git@v1.0.0
+
 ## From a checkout of this repository
 
 ### With `pipx`
