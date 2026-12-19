@@ -3,14 +3,14 @@ build-backend = "setuptools.build_meta"
 requires = [ "setuptools>=65" ]
 
 [project]
-name = "wordfence"
+name = "pressfence"
 authors = [
     { name = "Wordfence", email = "opensource@wordfence.com" }
 ]
 maintainers = [
-    { name = "Wordfence", email = "opensource@wordfence.com" }
+    { name = "Marian Kadanka", email = "marian@kadanka.net" }
 ]
-description = "Command-line malware scanner powered by Wordfence"
+description = "WordPress vulnerability and database malware scanner, a fork of Wordfence CLI"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.8"
@@ -40,9 +40,7 @@ include = [ "wordfence*" ]
 version = { attr = "wordfence.version.__version__" }
 
 [project.urls]
-Homepage = "https://www.wordfence.com/products/wordfence-cli/"
-Documentation = "https://www.wordfence.com/help/wordfence-cli/"
-Repository = "https://github.com/wordfence/wordfence-cli"
+"Original project" = "https://github.com/wordfence/wordfence-cli"
 
 [project.scripts]
-wordfence = "wordfence.cli.cli:main"
+pressfence = "wordfence.cli.cli:main"

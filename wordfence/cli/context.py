@@ -98,7 +98,7 @@ class CliContext:
             name_suffix = ''
         else:
             name_suffix = f' "{__version_name__}"'
-        print(f"Wordfence CLI {__version__}{name_suffix}")
+        print(f"Pressfence CLI {__version__}{name_suffix}")
 
     def has_terminal_output(self) -> bool:
         return has_terminal_output()

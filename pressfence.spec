@@ -1,13 +1,13 @@
 %global python3_pkgversion 3.11
 
-Name:           python-wordfence
-Version:        %{wordfence_version}
+Name:           python-pressfence
+Version:        %{pressfence_version}
 Release:        1%{?dist}
-Summary:        Wordfence malware and vulnerability scanner command line utility
+Summary:        WordPress vulnerability and database malware scanner, a fork of Wordfence CLI
 
 License:        GPLv3
-URL:            https://www.wordfence.com/products/wordfence-cli/
-Source0:        https://github.com/wordfence/wordfence-cli/archive/refs/tags/v%{version}.tar.gz
+URL:            https://github.com/wordfence/wordfence-cli
+Source0:        v%{version}.tar.gz
 
 BuildArch:      noarch
 BuildRequires:  python%{python3_pkgversion}-devel
@@ -15,18 +15,18 @@ BuildRequires:  python%{python3_pkgversion}-setuptools
 BuildRequires:  pyproject-rpm-macros
 
 %global _description %{expand:
-Wordfence CLI is an open source, high performance, multi-process security scanner, written in Python, that quickly scans local and network filesystems to detect PHP malware and WordPress vulnerabilities.}
+Pressfence CLI, a fork of Wordfence CLI, is an open source security scanner, written in Python, that detects WordPress vulnerabilities and malware stored in WordPress databases.}
 
 
 %description %_description
 
 
-%package -n python%{python3_pkgversion}-wordfence
+%package -n python%{python3_pkgversion}-pressfence
 Summary:        %{summary}
 Requires:       python%{python3_pkgversion}-packaging python%{python3_pkgversion}-requests python%{python3_pkgversion}-PyMySQL
 
 
-%description -n python%{python3_pkgversion}-wordfence %_description
+%description -n python%{python3_pkgversion}-pressfence %_description
 # Don't build debuginfo package:
 #   https://docs.fedoraproject.org/en-US/packaging-guidelines/Debuginfo/#_missing_debuginfo_packages
 %global debug_package %{nil}
@@ -34,7 +34,7 @@ Requires:       python%{python3_pkgversion}-packaging python%{python3_pkgversion
 
 # Some build macros require https://src.fedoraproject.org/rpms/pyproject-rpm-macros
 %prep
-%setup -q -n wordfence-cli
+%setup -q -n pressfence-cli
 %generate_buildrequires
 %pyproject_buildrequires
 
@@ -52,7 +52,7 @@ Requires:       python%{python3_pkgversion}-packaging python%{python3_pkgversion
 # %{pytest}
 
 
-%files -n python%{python3_pkgversion}-wordfence -f %{pyproject_files}
+%files -n python%{python3_pkgversion}-pressfence -f %{pyproject_files}
 %doc README.md
 %license LICENSE
-%{_bindir}/wordfence
+%{_bindir}/pressfence

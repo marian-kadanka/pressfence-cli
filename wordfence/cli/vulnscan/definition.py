@@ -182,12 +182,12 @@ cacheable_types = {
 examples = [
     UsageExample(
         'Scan the WordPress installation at /var/www/html for vulnerabilities',
-        'wordfence vuln-scan /var/www/html'
+        'pressfence vuln-scan /var/www/html'
     ),
     UsageExample(
         'Generate a CSV file containing vulnerabilities found after scanning '
         '/var/www/html',
-        'wordfence vuln-scan --output-format csv --output-path '
+        'pressfence vuln-scan --output-format csv --output-path '
         '/tmp/wfcli-results.csv --output-columns link /var/www/html'
     )
 ]

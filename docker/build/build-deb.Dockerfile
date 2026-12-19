@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
 	pkg-config
 
 COPY ./docker/build/entrypoint.sh /root/entrypoint.sh
-COPY ./ /root/wordfence-cli
+COPY ./ /root/pressfence-cli
 
 RUN chmod +x /root/entrypoint.sh
 

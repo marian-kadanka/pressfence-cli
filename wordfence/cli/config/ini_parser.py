@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 valid_contexts: Set[Context] = {Context.ALL, Context.CONFIG}
 
 
-GLOBAL_INI_PATH = b'/etc/wordfence/wordfence-cli.ini'
+GLOBAL_INI_PATH = b'/etc/pressfence/pressfence-cli.ini'
 DEFAULT_SECTION_NAME = 'DEFAULT'
 
 
@@ -210,7 +210,7 @@ def load_ini(
                     continue
     if invalid_settings:
         log.warning(
-            "*** Invalid settings not known to wordfence-cli or that are not "
+            "*** Invalid settings not known to pressfence-cli or that are not "
             "intended for use in INI config files were discarded. ***")
 
     return (config, ini_path)

@@ -6,7 +6,7 @@ from .config.config_items import ConfigItemDefinition, Context
 from .subcommands import SubcommandDefinition
 
 
-COMMAND = 'wordfence'
+COMMAND = 'pressfence'
 
 
 class OptionHelp:

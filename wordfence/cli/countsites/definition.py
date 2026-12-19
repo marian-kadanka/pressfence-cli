@@ -50,7 +50,7 @@ config_definitions: ConfigDefinitions = {
 examples = [
     UsageExample(
         'Count the number of WordPress installations under /var/www/',
-        'wordfence count-sites /var/www/'
+        'pressfence count-sites /var/www/'
     )
 ]
 

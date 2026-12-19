@@ -18,7 +18,7 @@ RUN dnf -y upgrade && \
 RUN pip-3.11
 
 COPY ./docker/build/entrypoint.sh /root/entrypoint.sh
-COPY ./ /root/wordfence-cli
+COPY ./ /root/pressfence-cli
 
 RUN chmod +x /root/entrypoint.sh
 

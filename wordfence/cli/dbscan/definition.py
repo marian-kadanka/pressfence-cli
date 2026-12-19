@@ -186,7 +186,7 @@ config_definitions: ConfigDefinitions = {
 examples = [
     UsageExample(
         'Scan the WordPress database at db.example.com',
-        'wordfence db-scan -h db.example.com -p wordpress'
+        'pressfence db-scan -h db.example.com -p wordpress'
     )
 ]
 

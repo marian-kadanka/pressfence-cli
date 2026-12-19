@@ -11,7 +11,7 @@ RUN python -m build --wheel
 RUN python -m venv /venv
 ENV VIRTUAL_ENV="/venv"
 ENV PATH="/venv/bin:${PATH}"
-RUN pip install dist/wordfence-*.whl
+RUN pip install dist/pressfence-*.whl
 
 FROM base as final
 WORKDIR /venv
@@ -21,4 +21,4 @@ COPY --from=build /venv .
 ENV VIRTUAL_ENV="/venv"
 ENV PATH="/venv/bin:${PATH}"
 # run the application, bringing in command line arguments
-ENTRYPOINT [ "wordfence" ]
+ENTRYPOINT [ "pressfence" ]

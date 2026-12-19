@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-cd /root/wordfence-cli
+cd /root/pressfence-cli
 
 if [ "$PACKAGE_TYPE" = 'deb' ]; then
 
@@ -13,24 +13,24 @@ if [ "$PACKAGE_TYPE" = 'deb' ]; then
   python3 -m pip install --upgrade pip
   python3 -m pip install -r requirements.txt --force-reinstall
 
-  export DEBFULLNAME='Wordfence'
-  export DEBEMAIL='opensource@wordfence.com'
+  export DEBFULLNAME='Marian Kadanka'
+  export DEBEMAIL='marian@kadanka.net'
   echo 'Generating changelog'
   dch \
     --distribution unstable \
     --check-dirname-level 0 \
-    --package wordfence \
+    --package pressfence \
     --newversion "$VERSION" \
     --create \
-    "${VERSION} release. See https://github.com/wordfence/wordfence-cli/releases/latest for release notes."
+    "${VERSION} release."
 
   # build the package
   dpkg-buildpackage -us -uc -b -Zxz
 
   # copy to output volume
   pushd ..
-  DEB_FILENAME="wordfence_${VERSION}_all"
-  cp "${DEB_FILENAME}.deb" /root/output/wordfence.deb
+  DEB_FILENAME="pressfence_${VERSION}_all"
+  cp "${DEB_FILENAME}.deb" /root/output/pressfence.deb
   popd
 
 fi
@@ -40,7 +40,7 @@ if [ "$PACKAGE_TYPE" = 'rpm' ]; then
   # build RPM package
 
   VERSION=$(python3 -c 'from wordfence import version; print(version.__version__)')
-  SPECFILE="wordfence.spec"
+  SPECFILE="pressfence.spec"
 
   export PATH="${PATH}:/usr/local/bin"
 
@@ -48,19 +48,19 @@ if [ "$PACKAGE_TYPE" = 'rpm' ]; then
   rpmdev-setuptree
 
   # create source archive for rpmbuild
-  tar -C /root -czvf "/root/v${VERSION}.tar.gz" wordfence-cli
+  tar -C /root -czvf "/root/v${VERSION}.tar.gz" pressfence-cli
   cp "/root/v${VERSION}.tar.gz" /root/rpmbuild/SOURCES/
   cp "$SPECFILE" /root/rpmbuild/SPECS/
 
   # build RPM
   rpmbuild -bb \
-    -D "wordfence_version ${VERSION}" \
+    -D "pressfence_version ${VERSION}" \
     "/root/rpmbuild/SPECS/${SPECFILE}"
 
   # copy to output volume
   pushd /root/rpmbuild/RPMS/noarch/
-  RPM_FILENAME="python3.11-wordfence-${VERSION}-1.el9.noarch"
-  cp "${RPM_FILENAME}.rpm" /root/output/wordfence-el9.rpm
+  RPM_FILENAME="python3.11-pressfence-${VERSION}-1.el9.noarch"
+  cp "${RPM_FILENAME}.rpm" /root/output/pressfence-el9.rpm
 fi
 
 if [ "$PACKAGE_TYPE" = 'standalone' ]; then
@@ -77,7 +77,7 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
   python3.8 -m pip install cffi
 
   pyinstaller \
-    --name wordfence \
+    --name pressfence \
     --onefile \
     --add-data wordfence/databasescanning/rules:wordfence/databasescanning/rules \
     --hidden-import wordfence.cli.vulnscan.vulnscan \
@@ -93,10 +93,10 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
     main.py
 
   # compress and copy to output volume
-  pushd /root/wordfence-cli/dist
-  STANDALONE_FILENAME="wordfence_${VERSION}_${ARCHITECTURE}_linux_exec"
-  tar -czvf "${STANDALONE_FILENAME}.tar.gz" wordfence
-  cp "${STANDALONE_FILENAME}.tar.gz" "/root/output/wordfence_${ARCHITECTURE}.tar.gz"
+  pushd /root/pressfence-cli/dist
+  STANDALONE_FILENAME="pressfence_${VERSION}_${ARCHITECTURE}_linux_exec"
+  tar -czvf "${STANDALONE_FILENAME}.tar.gz" pressfence
+  cp "${STANDALONE_FILENAME}.tar.gz" "/root/output/pressfence_${ARCHITECTURE}.tar.gz"
   popd
 
 fi

@@ -16,14 +16,6 @@ config_definitions = {
             "accepts_file": True
         }
     },
-    "banner": {
-        "description": "Display the Wordfence banner in command output when "
-                       "running in a TTY/terminal.",
-        "context": "ALL",
-        "argument_type": "FLAG",
-        "default": True,
-        "category": "Output Control"
-    },
     "api-key": {
         "description": "Wordfence Intelligence API key used to download the "
                        "vulnerability feed. Keys are created under Account > "
@@ -173,7 +165,7 @@ config_definitions = {
         "description": "A path to use for cache files.",
         "context": "ALL",
         "argument_type": "OPTION",
-        "default": b'~/.cache/wordfence',
+        "default": b'~/.cache/pressfence',
         "category": "Caching",
         "meta": {
             "accepts_directory": True
@@ -194,7 +186,7 @@ config_definitions = {
         "category": "Caching"
     },
     "version": {
-        "description": "Display the version of Wordfence CLI.",
+        "description": "Display the version of Pressfence CLI.",
         "context": "CLI",
         "argument_type": "FLAG",
         "default": False

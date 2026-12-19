@@ -5,5 +5,5 @@ __pycache__
 /dist/
 deb_dist
 .vscode
-wordfence.egg-info/
+pressfence.egg-info/
 /venv/

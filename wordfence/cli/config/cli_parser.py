@@ -17,12 +17,12 @@ if TYPE_CHECKING:
     from ..helper import Helper
     from ..subcommands import SubcommandDefinition
 
-NAME = "Wordfence CLI"
-DESCRIPTION = ("Multifunction commandline tool for Wordfence - "
-               "use wordfence {subcommand} --help for additional"
+NAME = "Pressfence CLI"
+DESCRIPTION = ("WordPress vulnerability and database malware scanner - "
+               "use pressfence {subcommand} --help for additional"
                " information about subcommands"
                )
-COMMAND = "wordfence"
+COMMAND = "pressfence"
 
 valid_contexts: Set[Context] = {Context.ALL, Context.CLI}
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-function _wordfence_complete() {
+function _pressfence_complete() {
 	result_string=$(python3 -m wordfence.cli.auto_complete ${COMP_WORDS[*]} ${COMP_CWORD})
 	result=()
 	while IFS= read -r line
@@ -22,4 +22,4 @@ function _wordfence_complete() {
 	return 0
 }
 
-complete -F _wordfence_complete wordfence
+complete -F _pressfence_complete pressfence
