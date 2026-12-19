@@ -178,8 +178,26 @@ class PhpInstructionGroup(PhpEntity, Evaluable):
 
     def evaluate(self, state: PhpStateType) -> PhpValue:
         for instruction in self.instructions:
-            instruction.evaluate(state)
+            evaluate_or_skip(instruction, state)
         return state.return_value
+
+
+def evaluate_or_skip(
+            instruction: PhpInstruction,
+            state: PhpStateType
+        ) -> None:
+    """
+    Evaluates an instruction, or skips it when it uses something this
+    interpreter does not implement, such as a function it does not know; the
+    instructions after it are still evaluated, as PHP would.
+
+    @param instruction The instruction to evaluate.
+    @param state       The state the instruction reads and changes.
+    """
+    try:
+        instruction.evaluate(state)
+    except PhpException:
+        pass
 
 
 class PhpArgument(PhpIdentifiedEntity):
@@ -887,7 +905,7 @@ class PhpContext:
                 )
         state.options = options
         for instruction in self.instructions:
-            instruction.evaluate(state)
+            evaluate_or_skip(instruction, state)
         return state
 
 
@@ -919,6 +937,8 @@ MAGIC_CONSTANT_TOKEN_TYPES = {
         TokenType.FUNC_C,
         TokenType.NS_C
     }
+OPENING_BRACKETS = {b'(', b'[', b'{'}
+CLOSING_BRACKETS = {b')', b']', b'}'}
 SECONDARY_CONDITION_TOKEN_TYPES = {
         TokenType.ELSEIF,
         TokenType.ELSE
@@ -931,6 +951,30 @@ class TokenStream:
         self.lexer = lexer
         self.pending_comments = []
         self.pending_tokens = deque()
+        # Every token read since the oldest mark, and where each mark
+        # starts in it, so that a statement can be read again from its start.
+        self.recorded_tokens = []
+        self.marks = []
+
+    def mark(self) -> None:
+        """Starts recording the tokens read, to rewind() to later."""
+        self.marks.append(len(self.recorded_tokens))
+
+    def release_mark(self) -> None:
+        """Drops the latest mark without rewinding."""
+        self.marks.pop()
+        if not self.marks:
+            self.recorded_tokens = []
+
+    def rewind(self) -> None:
+        """
+        Returns the tokens read since the latest mark to the stream, to be
+        read again, and drops the mark.
+        """
+        start = self.marks[-1]
+        self.pending_tokens.extendleft(reversed(self.recorded_tokens[start:]))
+        del self.recorded_tokens[start:]
+        self.release_mark()
 
     def consume_preview(self) -> None:
         try:
@@ -942,12 +986,13 @@ class TokenStream:
                 self,
                 include_pending: bool = True
             ) -> Optional[Token]:
-        if include_pending:
-            try:
-                return self.pending_tokens.popleft()
-            except IndexError:
-                pass  # No pending tokens
-        return self.lexer.get_next_token()
+        if include_pending and self.pending_tokens:
+            token = self.pending_tokens.popleft()
+        else:
+            token = self.lexer.get_next_token()
+        if self.marks and token is not None:
+            self.recorded_tokens.append(token)
+        return token
 
     def accept_token(self, include_pending: bool = True) -> Optional[Token]:
         while (token := self.accept_base_token()) is not None:
@@ -1004,6 +1049,10 @@ class TokenStream:
 
     def push_token(self, token: Token) -> None:
         self.pending_tokens.append(token)
+        # The token is recorded again when it is read again.
+        if self.marks and self.recorded_tokens \
+                and self.recorded_tokens[-1] is token:
+            self.recorded_tokens.pop()
 
     def preview_token(self) -> Optional[Token]:
         next = self.accept_token(False)
@@ -1269,7 +1318,7 @@ class Parser:
         token_stream.require_character(CharacterType.OPEN_PARENTHESIS)
         arguments = []
         while True:
-            next = token_stream.accept_token()
+            next = token_stream.require_token()
             if next.is_character(CharacterType.CLOSE_PARENTHESIS):
                 break
             if next.is_character(CharacterType.COMMA):
@@ -1600,6 +1649,59 @@ class Parser:
                 token_stream: TokenStream,
                 in_php_tag: bool = False
             ) -> Optional[PhpInstruction]:
+        """
+        Parses the next statement, or skips it when it uses syntax this parser
+        does not implement, so that the statements after it are still read.
+
+        @param token_stream The tokens, positioned at the statement's start.
+        @param in_php_tag   Unused.
+        @return The statement, a statement that does nothing in place of a
+                skipped one, or None at the end of the tokens.
+        """
+        token_stream.mark()
+        try:
+            instruction = self.parse_supported_statement(token_stream)
+        except ParsingException:
+            token_stream.rewind()
+            self.skip_statement(token_stream)
+            return PhpInstruction()
+        except BaseException:
+            token_stream.release_mark()
+            raise
+        token_stream.release_mark()
+        return instruction
+
+    def skip_statement(self, token_stream: TokenStream) -> None:
+        """
+        Skips a statement: up to its semicolon, the brace that closes its
+        block, or the end of the PHP code. An else or elseif after a skipped
+        block cannot be parsed alone, so it is skipped next.
+
+        @param token_stream The tokens, positioned at the statement's start.
+        """
+        depth = 0
+        while (token := token_stream.accept_token()) is not None:
+            if token.type is TokenType.CLOSE_TAG:
+                token_stream.push_token(token)
+                return
+            if depth == 0 and token.is_semicolon():
+                return
+            if token.is_character() and token.value in OPENING_BRACKETS:
+                depth += 1
+            elif token.is_character() and token.value in CLOSING_BRACKETS:
+                depth -= 1
+                if depth == 0 \
+                        and token.is_character(CharacterType.CLOSE_BRACE):
+                    return
+
+    def parse_supported_statement(
+                self,
+                token_stream: TokenStream
+            ) -> Optional[PhpInstruction]:
+        """
+        @param token_stream The tokens, positioned at the statement's start.
+        @return The statement, or None at the end of the tokens.
+        """
         preview = token_stream.preview_token()
         if preview is None:
             return None
