@@ -1,3 +1,4 @@
+import time
 import requests
 from requests.exceptions import RequestException
 from enum import Enum
@@ -5,7 +6,7 @@ from typing import Callable, Dict, Type, Optional
 
 from .exceptions import ApiException
 from .user_agent import get_user_agent
-from .licensing import License
+from ..logging import log
 from ..util.validation import Validator, DictionaryValidator, ListValidator, \
         AllowedValueValidator, OptionalValueValidator, NumberValidator, \
         ValidationException
@@ -258,32 +259,56 @@ class VulnerabilityFeedVariant(Enum):
         raise ValueError(f'Unrecognized vulnerability feed variant: {path}')
 
 
+class ApiKeyRequiredException(ApiException):
+
+    def __init__(self):
+        super().__init__(
+                'API key required',
+                'A Wordfence Intelligence API key is required, set it with '
+                '--api-key or api_key in the configuration file'
+            )
+
+
 class Client:
 
     def __init__(
                 self,
-                license: License,
+                api_key: str,
                 base_url: Optional[str] = None,
                 timeout: int = DEFAULT_TIMEOUT
             ):
-        self.license = license
+        self.api_key = api_key
         self.base_url = base_url if base_url is not None else DEFAULT_BASE_URL
         self.timeout = timeout
 
     def _build_url(self, path: str) -> str:
         return self.base_url.rstrip('/') + path
 
+    def _get_headers(self) -> Dict[str, str]:
+        return {
+                'User-Agent': get_user_agent(),
+                'Authorization': f'Bearer {self.api_key}'
+            }
+
     def fetch_vulnerability_feed(
                 self,
                 variant: VulnerabilityFeedVariant
             ) -> Dict[str, Vulnerability]:
         url = self._build_url(f'/vulnerabilities/{variant.path}')
+        log.debug(f'Downloading the vulnerability feed from {url}')
+        started = time.monotonic()
         try:
-            headers = {
-                'User-Agent': get_user_agent(),
-                'Authorization': f"Bearer cli-{self.license.key}"
-            }
-            response = requests.get(url, timeout=self.timeout, headers=headers)
+            response = requests.get(
+                    url,
+                    timeout=self.timeout,
+                    headers=self._get_headers()
+                )
+            log.debug(
+                    f'Feed response: HTTP {response.status_code}, '
+                    f'{len(response.content)} bytes in '
+                    f'{time.monotonic() - started:.1f} s, '
+                    f'headers: {dict(response.headers)}'
+                )
             response.raise_for_status()
             data = response.json()
             variant.get_validator().validate(data)
@@ -292,8 +317,24 @@ class Client:
                 vulnerabilities[key] = (variant.parser.parse(record))
             return vulnerabilities
         except RequestException as e:
-            raise ApiException('Wordfence Intelligence API request failed') \
-                from e
+            log.debug(
+                    'Feed request failed after '
+                    f'{time.monotonic() - started:.1f} s'
+                )
+            response = e.response
+            if response is None:
+                cause = str(e)
+            else:
+                cause = f'HTTP {response.status_code}'
+                # The API explains a refusal in errors[0].detail of its JSON.
+                try:
+                    cause += f": {response.json()['errors'][0]['detail']}"
+                except (ValueError, KeyError, IndexError, TypeError):
+                    pass
+            raise ApiException(
+                        'Wordfence Intelligence API request failed',
+                        cause
+                    ) from e
         except ValidationException as e:
             raise ApiException(
                         'Wordfence Intelligence API response validation failed'

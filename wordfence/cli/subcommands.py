@@ -9,13 +9,11 @@ from .config.config_items import config_definitions_to_config_map, \
 from .context import CliContext
 
 VALID_SUBCOMMANDS = {
-        'configure',
         'vuln-scan',
         'count-sites',
         'db-scan',
         'help',
-        'version',
-        'terms'
+        'version'
     }
 
 
@@ -76,7 +74,6 @@ class SubcommandDefinition:
                 config_definitions: ConfigDefinitions,
                 config_section: str,
                 cacheable_types: Set[str],
-                requires_config: bool = True,
                 examples: List[UsageExample] = None,
                 accepts_files: bool = False,
                 accepts_directories: bool = False,
@@ -89,7 +86,6 @@ class SubcommandDefinition:
         self.config_section = config_section
         self.config_map = None
         self.cacheable_types = cacheable_types
-        self.requires_config = requires_config
         self.examples = examples
         self.accepts_files = accepts_files
         self.accepts_directories = accepts_directories

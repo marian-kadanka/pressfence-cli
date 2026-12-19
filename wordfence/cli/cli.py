@@ -11,10 +11,6 @@ from .config.base_config_definitions import config_map \
         as base_config_map
 from .subcommands import load_subcommand_definitions
 from .context import CliContext
-from .configurer import Configurer
-from . import licensing
-from .terms_management import TermsManager
-from .import terms_management
 from .helper import Helper
 
 
@@ -80,8 +76,6 @@ class WordfenceCli:
 
     def _get_cacheable_types(self) -> Set[str]:
         cacheable_types = set()
-        cacheable_types.update(licensing.CACHEABLE_TYPES)
-        cacheable_types.update(terms_management.CACHEABLE_TYPES)
         for definition in self.subcommand_definitions.values():
             cacheable_types.update(definition.cacheable_types)
         return cacheable_types
@@ -128,43 +122,9 @@ class WordfenceCli:
             if self.config.check_for_update:
                 updater.Version.check(context.cache)
 
-            license_manager = licensing.LicenseManager(context)
-            context.license_manager = license_manager
-            context.register_license_update_hook(
-                    license_manager.update_license
-                )
-
-            terms_manager = TermsManager(context, license_manager)
-            context.register_terms_update_hook(terms_manager.trigger_update)
-
-            configurer = Configurer(
-                    context,
-                    self.helper,
-                    license_manager,
-                    self.subcommand_definitions,
-                    self.subcommand_definition
-                )
-            context.configurer = configurer
-
             if self.subcommand_definition is None:
                 self.display_help()
-                configurer.check_config()
                 return 0
-
-            if self.subcommand_definition.requires_config:
-                if not configurer.check_config():
-                    return 0
-                license = context.get_license()
-                if license is not None and not license.paid:
-                    log.warning(
-                        "The Free version of Wordfence CLI will reach "
-                        "end-of-life on October 14th, 2026. Existing free "
-                        "license holders may continue to use Wordfence CLI "
-                        "until that time. New free license keys may no longer "
-                        "be generated."
-                    )
-
-                terms_manager.prompt_acceptance_if_needed()
 
             subcommand = self.subcommand_definition.initialize_subcommand(
                     context

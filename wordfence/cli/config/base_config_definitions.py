@@ -1,7 +1,5 @@
 from ...logging import LogLevel
 
-from ..terms_management import TERMS_URL
-from ..mailing_lists import EMAIL_SIGNUP_MESSAGE
 from ..email import SmtpTlsMode
 
 from .defaults import INI_DEFAULT_PATH
@@ -26,9 +24,10 @@ config_definitions = {
         "default": True,
         "category": "Output Control"
     },
-    "license": {
-        "short_name": "l",
-        "description": "Specify the license to use.",
+    "api-key": {
+        "description": "Wordfence Intelligence API key used to download the "
+                       "vulnerability feed. Keys are created under Account > "
+                       "Integrations on wordfence.com.",
         "context": "ALL",
         "argument_type": "OPTION",
         "default": None
@@ -207,28 +206,12 @@ config_definitions = {
         "argument_type": "FLAG",
         "default": False
     },
-    "accept-terms": {
-        "description": "Automatically accept the terms required to invoke "
-                       "the specified command. The latest terms can be "
-                       "viewed using the wordfence terms command  and found "
-                       f"at {TERMS_URL}. {EMAIL_SIGNUP_MESSAGE}",
-        "context": "CLI",
-        "argument_type": "FLAG",
-        "default": False
-    },
     # Hidden options
     "check-for-update": {
         "description": "Whether or not to run the update check.",
         "context": "ALL",
         "argument_type": "FLAG",
         "default": True,
-        "hidden": True
-    },
-    "noc1-url": {
-        "description": "URL to use for accessing the NOC1 API.",
-        "context": "ALL",
-        "argument_type": "OPTION",
-        "default": None,
         "hidden": True
     },
     "wfi-url": {

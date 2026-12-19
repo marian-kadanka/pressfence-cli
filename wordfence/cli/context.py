@@ -1,18 +1,15 @@
 import sys
-from typing import Optional, Any, Callable, Set, Union
+from typing import Optional, Set
 
 from ..version import __version__, __version_name__
-from ..api import noc1, intelligence
+from ..api import intelligence
 from ..util.caching import Cache, CacheDirectory, RuntimeCache, \
-        InvalidCachedValueException, CacheException
+        CacheException
 from ..util.input import has_terminal_input, has_terminal_output
 from ..util.io import resolve_path
-from ..api.licensing import License, LicenseRequiredException, \
-        LicenseSpecific, to_license
 from ..logging import log, LogLevel, LogSettings
 from .config.config import Config
 from .email import Mailer
-from .cache_keys import LICENSE_CACHE_KEY
 
 
 class CliContext:
@@ -29,15 +26,9 @@ class CliContext:
         self.set_up_cache(self.config.cache_directory)
         self.helper = helper
         self.allows_color = allows_color
-        self._license = None
-        self._noc1_client = None
-        self._terms_update_hooks = []
-        self._license_update_hooks = []
         self._wfi_client = None
         self._mailer = None
-        self.configurer = None
         self._log_settings = None
-        self.license_manager = None
 
     def get_log_level(self) -> LogLevel:
         if self.config.log_level is not None:
@@ -71,9 +62,7 @@ class CliContext:
         settings.apply()
 
     def set_up_cache(self, directory: bytes) -> None:
-        cache = self._initialize_cache(directory)
-        cache.add_filter(self.filter_cache_entry)
-        self.cache = cache
+        self.cache = self._initialize_cache(directory)
 
     def _initialize_cache(self, directory: bytes) -> Cache:
         if self.config.cache:
@@ -89,77 +78,12 @@ class CliContext:
                     )
         return RuntimeCache()
 
-    def register_terms_update_hook(
-                self,
-                callable: Callable[[bool, License], None]
-            ) -> None:
-        self._terms_update_hooks.append(callable)
-
-    def register_license_update_hook(
-                self,
-                callable: Callable[[License], None]
-            ) -> None:
-        self._license_update_hooks.append(callable)
-
-    def get_license(self, check: bool = True) -> Optional[License]:
-        if self._license is None and self.config.license is not None:
-            license = License(self.config.license)
-            if check and self.license_manager is not None:
-                license = self.license_manager.check_license(license)
-            self._license = license
-        return self._license
-
-    def require_license(self) -> License:
-        license = self.get_license()
-        if license is None:
-            raise LicenseRequiredException()
-        return license
-
-    def is_paid(self) -> bool:
-        license = self.get_license()
-        if license is not None:
-            return license.paid
-        return False
-
-    def filter_cache_entry(self, key: str, value: Any) -> Any:
-        if (key == LICENSE_CACHE_KEY):
-            return value
-        if isinstance(value, LicenseSpecific):
-            if not value.is_compatible_with_license(self.require_license()):
-                raise InvalidCachedValueException(
-                        'Incompatible license'
-                    )
-        return value
-
-    def create_noc1_client(
-                self,
-                license: Optional[Union[License, str]] = None,
-                use_hooks: bool = True
-            ) -> noc1.Client:
-        license = to_license(license)
-        client = noc1.Client(
-                license,
-                self.config.noc1_url
-            )
-        if use_hooks:
-            for hook in self._terms_update_hooks:
-                client.register_terms_update_hook(hook)
-            for hook in self._license_update_hooks:
-                client.register_license_update_hook(hook)
-        return client
-
-    def get_noc1_client(self) -> noc1.Client:
-        if self._noc1_client is None:
-            self._noc1_client = self.create_noc1_client(
-                    self.require_license(),
-                    use_hooks=True
-                )
-        return self._noc1_client
-
     def get_wfi_client(self) -> intelligence.Client:
         if self._wfi_client is None:
+            if self.config.api_key is None:
+                raise intelligence.ApiKeyRequiredException()
             self._wfi_client = intelligence.Client(
-                    self.require_license(),
+                    self.config.api_key,
                     self.config.wfi_url
                 )
         return self._wfi_client
