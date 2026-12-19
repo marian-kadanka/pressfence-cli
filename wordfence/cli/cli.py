@@ -131,10 +131,10 @@ def invoke_cli():
     try:
         cli = WordfenceCli(exception_handler)
         return cli.invoke()
-    except BaseException as exception:  # noqa: B036
-        return exception_handler.process_exception(exception)
     except KeyboardInterrupt:
         return 130
+    except BaseException as exception:  # noqa: B036
+        return exception_handler.process_exception(exception)
 
 
 def main():
