@@ -177,12 +177,6 @@ def get_cli_values(
         add_definitions_to_parser(subparser, base_config_map)
         add_definitions_to_parser(subparser, definitions)
 
-        for previous_name in subcommand_definition.previous_names:
-            subparsers.add_parser(
-                    previous_name,
-                    prog=previous_name
-                )
-
     cli_values, trailing_arguments = parser.parse_known_args()
     if '--' in trailing_arguments:
         if trailing_arguments[0] != '--':

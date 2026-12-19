@@ -2,10 +2,9 @@ import sys
 import os
 from collections import namedtuple
 from configparser import ConfigParser, DuplicateSectionError
-from multiprocessing import cpu_count
 from typing import Optional, List, Dict, TextIO, Callable
 
-from wordfence.util.input import prompt, prompt_yes_no, prompt_int, \
+from wordfence.util.input import prompt, prompt_yes_no, \
         InvalidInputException, InputException
 from wordfence.util.io import ensure_directory_is_writable, \
         ensure_file_is_writable, resolve_path, IoException
@@ -27,7 +26,6 @@ LEGACY_CONFIG_KEYS = {
         'workers'
     }
 LEGACY_CONVERSION_SECTION = 'MALWARE_SCAN'
-MIN_WORKERS = 1
 
 
 ConfigValue = namedtuple('ConfigValue', ['section', 'key', 'value'])
@@ -149,7 +147,6 @@ class Configurer:
         self.subcommand_definition = subcommand_definition
         self.subcommand_definitions = subcommand_definitions
         self.overwrite = None
-        self.workers = None
         self.default = False
         self.written = False
         self.config_file_manager = None
@@ -251,21 +248,6 @@ class Configurer:
             )
         return directory
 
-    def _prompt_for_worker_count(self) -> int:
-        if self.workers is not None:
-            return self.workers
-        if self.default:
-            return MIN_WORKERS
-        cpus = cpu_count()
-        config = self.get_config('malware-scan')
-        workers = max(int(config.workers), MIN_WORKERS)
-        processes = prompt_int(
-                    f'Number of worker processes ({cpus} CPUs available)',
-                    workers,
-                    min=MIN_WORKERS
-                )
-        return processes
-
     def read_config(self) -> List[ConfigValue]:
         manager = self.get_config_file_manager()
         return manager.read()
@@ -293,11 +275,6 @@ class Configurer:
         self.update_config(
                 'license',
                 self.license.key
-            )
-        self.update_config(
-                'workers',
-                self._prompt_for_worker_count(),
-                'MALWARE_SCAN'
             )
         return self.config_values
 

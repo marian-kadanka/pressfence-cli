@@ -1,10 +1,5 @@
 FROM python:3.11-slim as base
 
-# install OS packages
-RUN apt-get update && apt-get install -y \
-    libpcre3 \
-    && rm -rf /var/lib/apt/lists/*
-
 FROM base as build
 WORKDIR /app
 

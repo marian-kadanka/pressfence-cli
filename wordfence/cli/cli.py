@@ -5,9 +5,8 @@ from typing import Set
 from ..util import updater
 from ..util.terminal import supports_colors
 from ..logging import log
-from ..scanning.scanner import ExceptionContainer
 from .banner.banner import show_welcome_banner_if_enabled
-from .config import load_config, RenamedSubcommandException, GlobalConfig
+from .config import load_config, GlobalConfig
 from .config.base_config_definitions import config_map \
         as base_config_map
 from .subcommands import load_subcommand_definitions
@@ -34,11 +33,6 @@ class ExceptionHandler:
     def process_exception(self, exception: BaseException) -> int:
         if self.subcommand is not None:
             self.subcommand.terminate()
-        if isinstance(exception, ExceptionContainer):
-            if self.global_config.debug:
-                self.print_error(exception.trace)
-                return 1
-            exception = exception.exception
         if self.global_config.debug:
             raise exception
         else:
@@ -75,18 +69,11 @@ class WordfenceCli:
             )
 
     def _load_config(self, exception_handler: ExceptionHandler) -> None:
-        try:
-            self.config, self.subcommand_definition = load_config(
-                    self.subcommand_definitions,
-                    self.helper,
-                    global_config=exception_handler.global_config
-                )
-        except RenamedSubcommandException as rename:
-            print(
-                    f'The "{rename.old}" subcommand has been renamed to '
-                    f'"{rename.new}"'
-                )
-            sys.exit(1)
+        self.config, self.subcommand_definition = load_config(
+                self.subcommand_definitions,
+                self.helper,
+                global_config=exception_handler.global_config
+            )
 
     def initialize_early_logging(self) -> None:
         log.setLevel(logging.INFO)

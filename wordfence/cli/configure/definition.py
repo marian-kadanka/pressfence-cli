@@ -10,17 +10,6 @@ config_definitions: ConfigDefinitions = {
         "argument_type": "OPTIONAL_FLAG",
         "default": None
     },
-    "workers": {
-        "short_name": "w",
-        "description": "Specify the number of worker processes to "
-                       "use for malware scanning",
-        "context": "CLI",
-        "argument_type": "OPTION",
-        "default": None,
-        "meta": {
-            "value_type": int
-        }
-    },
     "default": {
         "short_name": "D",
         "description": "Automatically accept the default values for any "
@@ -39,10 +28,10 @@ examples = [
         'wordfence configure'
     ),
     UsageExample(
-        'Non-interactively configure Wordfence CLI to use 4 worker processes '
-        'and the default values for all other options, automatically '
-        'accepting the terms and using an existing license',
-        'wordfence configure --default --workers 4 --accept-terms '
+        'Non-interactively configure Wordfence CLI with the default values '
+        'for all options, automatically accepting the terms and using an '
+        'existing license',
+        'wordfence configure --default --accept-terms '
         '--license {license}'
     )
 ]

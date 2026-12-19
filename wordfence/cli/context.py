@@ -2,8 +2,6 @@ import sys
 from typing import Optional, Any, Callable, Set, Union
 
 from ..version import __version__, __version_name__
-from ..util import pcre, vectorscan
-from ..util.text import yes_no
 from ..api import noc1, intelligence
 from ..util.caching import Cache, CacheDirectory, RuntimeCache, \
         InvalidCachedValueException, CacheException
@@ -171,35 +169,12 @@ class CliContext:
             self._mailer = Mailer(self.config)
         return self._mailer
 
-    def has_pcre(self) -> bool:
-        return pcre.AVAILABLE
-
-    def has_vectorscan(self) -> bool:
-        return vectorscan.AVAILABLE
-
     def display_version(self) -> None:
         if __version_name__ is None:
             name_suffix = ''
         else:
             name_suffix = f' "{__version_name__}"'
         print(f"Wordfence CLI {__version__}{name_suffix}")
-        has_pcre = self.has_pcre()
-        pcre_support_text = yes_no(has_pcre)
-        if has_pcre:
-            jit_support_text = yes_no(pcre.HAS_JIT_SUPPORT)
-            pcre_support_text += (
-                    f" - PCRE Version: {pcre.VERSION}"
-                    f" (JIT Supported: {jit_support_text})"
-                )
-        print(f'PCRE Supported: {pcre_support_text}')
-        has_vectorscan = self.has_vectorscan()
-        vectorscan_support_text = yes_no(has_vectorscan)
-        if has_vectorscan:
-            vectorscan_support_text += (
-                    f' - Version: {vectorscan.VERSION} (API Version: '
-                    f'{vectorscan.API_VERSION})'
-                )
-        print(f'Vectorscan Supported: {vectorscan_support_text}')
 
     def has_terminal_output(self) -> bool:
         return has_terminal_output()

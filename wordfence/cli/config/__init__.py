@@ -20,13 +20,6 @@ if TYPE_CHECKING:
 value_extractors: List = []
 
 
-class RenamedSubcommandException(Exception):
-
-    def __init__(self, old: str, new: str):  # noqa: B042
-        self.old = old
-        self.new = new
-
-
 def create_config_object(
             subcommand: str,
             definitions: Dict[str, ConfigItemDefinition],
@@ -81,18 +74,6 @@ def create_config_object(
     return target
 
 
-def _get_renamed_subcommand(
-            subcommand: str,
-            definitions: Dict[str, 'SubcommandDefinition']
-        ) -> str:
-    for definition in definitions.values():
-        if subcommand in definition.previous_names:
-            return definition.name
-    raise KeyError(
-            f'Subcommand {subcommand} does not appear to have been renamed'
-        )
-
-
 def resolve_config_map(subcommand_definition: 'SubcommandDefinition'):
     return {
             **base_config_map,
@@ -124,16 +105,7 @@ def load_config(
         subcommand = cli_values.subcommand
 
     if subcommand:
-        try:
-            subcommand_definition = subcommand_definitions[subcommand]
-        except KeyError:
-            raise RenamedSubcommandException(
-                    subcommand,
-                    _get_renamed_subcommand(
-                        subcommand,
-                        subcommand_definitions
-                    )
-                )
+        subcommand_definition = subcommand_definitions[subcommand]
         config_map = resolve_config_map(subcommand_definition)
 
     else:

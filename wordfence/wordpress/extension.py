@@ -27,12 +27,6 @@ class Extension:
         self.header = header
         self.path = path
 
-    def get_name(self) -> str:
-        try:
-            return self.header['Name']
-        except KeyError:
-            return self.slug
-
     def __str__(self) -> str:
         return f'{self.slug}({self.version})'
 

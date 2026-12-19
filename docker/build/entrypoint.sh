@@ -81,8 +81,6 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
     --onefile \
     --hidden-import wordfence.cli.configure.configure \
     --hidden-import wordfence.cli.configure.definition \
-    --hidden-import wordfence.cli.malwarescan.malwarescan \
-    --hidden-import wordfence.cli.malwarescan.definition \
     --hidden-import wordfence.cli.vulnscan.vulnscan \
     --hidden-import wordfence.cli.vulnscan.definition \
     --hidden-import wordfence.cli.help.help \
@@ -91,12 +89,8 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
     --hidden-import wordfence.cli.version.definition \
     --hidden-import wordfence.cli.terms.terms \
     --hidden-import wordfence.cli.terms.definition \
-    --hidden-import wordfence.cli.remediate.remediate \
-    --hidden-import wordfence.cli.remediate.definition \
     --hidden-import wordfence.cli.countsites.countsites \
     --hidden-import wordfence.cli.countsites.definition \
-    --hidden-import wordfence.scanning.matching.pcre \
-    --hidden-import wordfence.scanning.matching.vectorscan \
     --hidden-import wordfence.cli.dbscan.dbscan \
     --hidden-import wordfence.cli.dbscan.definition \
     main.py

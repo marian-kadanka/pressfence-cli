@@ -112,20 +112,3 @@ def prompt_yes_no(message: str, default: Optional[bool] = None) -> bool:
             default=default_string,
             transformer=transform_yn_to_bool
         )
-
-
-def prompt_int(
-            message: str,
-            default: Optional[int] = None,
-            min: Optional[int] = None,
-            max: Optional[int] = None
-        ) -> int:
-    default_string = None
-    if default is not None:
-        default_string = str(default)
-    transformer = initialize_str_to_int_transformer(min, max)
-    return prompt(
-            message,
-            default=default_string,
-            transformer=transformer
-        )

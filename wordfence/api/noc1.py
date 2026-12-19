@@ -1,24 +1,15 @@
 import json
-import re
-import base64
-from typing import Callable, Optional
+from typing import Callable
 
 from .noc_client import NocClient
 from .exceptions import ApiException
 from .licensing import License
 
-from ..intel.signatures import CommonString, Signature, SignatureSet, \
-    PrecompiledSignatureSet, deserialize_precompiled_signature_set
 from ..intel.database_rules import DatabaseRuleSet, JSON_VALIDATOR as \
     DATABASE_RULES_JSON_VALIDATOR, parse_database_rules
-from ..util.validation import DictionaryValidator, ListValidator, Validator, \
-    OptionalValueValidator
-from ..util.platform import Platform
+from ..util.validation import DictionaryValidator, Validator
 
 NOC1_BASE_URL = 'https://noc1.wordfence.com/v2.27/'
-
-
-API_ERROR_PATTERN = re.compile(r'\{.*errorMsg')
 
 
 class Client(NocClient):
@@ -93,103 +84,6 @@ class Client(NocClient):
         self.validate_response(response, validator)
         return bool(response['ok'])
 
-    def get_patterns(self) -> dict:
-        patterns = self.request('get_patterns')
-        validator = DictionaryValidator({
-            'badstrings': ListValidator(str),
-            'commonStrings': ListValidator(str),
-            'rules': ListValidator(ListValidator({
-                0: int,
-                1: int,
-                2: str,
-                3: str,
-                4: str,
-                5: int,
-                6: str,
-                7: str,
-                8: ListValidator(int)
-            })),
-            'signatureUpdateTime': int,
-            'word1': str,
-            'word2': str,
-            'word3': str
-        })
-        self.validate_response(patterns, validator)
-        return patterns
-
-    def get_malware_signatures(self) -> SignatureSet:
-        patterns = self.get_patterns()
-        common_strings = []
-        signatures = {}
-        for string in patterns['commonStrings']:
-            common_strings.append(CommonString(string))
-        for record in patterns['rules']:
-            if record[5] != 0:
-                continue
-            signature_id = record[0]
-            signatures[signature_id] = Signature(
-                signature_id,
-                record[2],
-                record[7],
-                record[3],
-                record[8]
-            )
-            for index in record[8]:
-                try:
-                    common_strings[index].signature_ids.append(signature_id)
-                except IndexError as index_error:
-                    raise ApiException(
-                            'Response data contains malformed common string '
-                            'association'
-                        ) from index_error
-        return SignatureSet(common_strings, signatures, self.license)
-
-    def get_precompiled_patterns(
-                self,
-                platform: str,
-                library_version: str,
-                library_type: Optional[str] = None,
-                database_version: int = PrecompiledSignatureSet.VERSION
-            ) -> dict:
-        parameters = {
-                'platform': platform,
-                'library_version': library_version,
-                'database_version': database_version
-            }
-        if library_type is not None:
-            parameters['library_type'] = library_type
-        response = self.request('get_precompiled_patterns', parameters)
-        validator = DictionaryValidator({
-                'data': OptionalValueValidator(str)
-            })
-        self.validate_response(response, validator)
-        return response
-
-    def get_precompiled_malware_signatures(
-                self,
-                platform: Platform,
-                library_version: str,
-                library_type: Optional[str] = None,
-                database_version: int = PrecompiledSignatureSet.VERSION
-            ) -> Optional[PrecompiledSignatureSet]:
-        response = self.get_precompiled_patterns(
-                platform.key,
-                library_version,
-                library_type,
-                database_version
-            )
-        data = response['data']
-        if data is None:
-            return None
-        data = base64.b64decode(data)
-        signature_set = deserialize_precompiled_signature_set(data)
-        signature_set.assign_license(self.license)
-        if isinstance(signature_set, PrecompiledSignatureSet):
-            return signature_set
-        raise ApiException(
-                'Malformed signature set data received from Wordfence API'
-            )
-
     def ping_api_key(self) -> bool:
         return self.process_simple_request('ping_api_key')
 
@@ -206,50 +100,6 @@ class Client(NocClient):
             })
         self.validate_response(response, validator)
         return response['terms']
-
-    def request_raw(
-                self,
-                action: str,
-                query: Optional[dict] = None,
-                body: Optional[dict] = None
-            ) -> bytes:
-        response = self.request(
-                action,
-                query,
-                body,
-                json=False
-            )
-        try:
-            response_string = response.decode('utf-8')
-            if API_ERROR_PATTERN.match(response_string):
-                json_data = json.loads(response)
-                self._check_error_message(json_data)
-        except (UnicodeError, json.JSONDecodeError):
-            pass  # If the response isn't valid JSON, then there's no error
-        return response
-
-    def get_wp_file_content(
-                self,
-                type: str,
-                path: str,
-                coreVersion: str,
-                name: Optional[str] = None,
-                version: Optional[str] = None
-            ) -> str:
-        parameters = {
-                'cType': type,
-                'file': path,
-                'v': coreVersion,
-            }
-        if name is not None:
-            parameters['cName'] = name
-        if version is not None:
-            parameters['cVersion'] = version
-        response = self.request_raw(
-                'get_wp_file_content',
-                body=parameters
-            )
-        return response
 
     def get_database_rules(self) -> DatabaseRuleSet:
         response = self.request('get_database_rules')

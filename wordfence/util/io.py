@@ -102,18 +102,6 @@ def resolve_parent_path(path: bytes) -> bytes:
     return resolve_path(os.path.dirname(path))
 
 
-def get_path_components(path: bytes) -> bytes:
-    components = []
-    while len(path) > 0:
-        path, current = os.path.split(path)
-        if len(current) > 0:
-            components.append(current)
-        else:
-            break
-    components.reverse()
-    return components
-
-
 # A memory-optimized tree-set implementation for paths
 class PathSet:
 
@@ -306,22 +294,6 @@ def iterate_files(
             yield from iterate_files(item.path, parents, loop_callback)
         else:
             yield item.path
-
-
-def get_umask() -> int:
-    current = os.umask(0)
-    os.umask(current)
-    return current
-
-
-def umask_mode(mode: int) -> int:
-    umask = get_umask()
-    return mode & ~umask
-
-
-def chmod_with_umask(path: bytes, mode: int = 0o666) -> int:
-    mode = umask_mode(mode)
-    os.chmod(path, mode)
 
 
 class PathProperties:

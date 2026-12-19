@@ -10,9 +10,7 @@ from .context import CliContext
 
 VALID_SUBCOMMANDS = {
         'configure',
-        'malware-scan',
         'vuln-scan',
-        'remediate',
         'count-sites',
         'db-scan',
         'help',
@@ -79,9 +77,7 @@ class SubcommandDefinition:
                 config_section: str,
                 cacheable_types: Set[str],
                 requires_config: bool = True,
-                previous_names: Set[str] = None,
                 examples: List[UsageExample] = None,
-                uses_license: bool = False,
                 accepts_files: bool = False,
                 accepts_directories: bool = False,
                 long_description: Optional[str] = None
@@ -94,10 +90,7 @@ class SubcommandDefinition:
         self.config_map = None
         self.cacheable_types = cacheable_types
         self.requires_config = requires_config
-        self.previous_names = previous_names if previous_names is not None \
-            else set()
         self.examples = examples
-        self.uses_license = uses_license
         self.accepts_files = accepts_files
         self.accepts_directories = accepts_directories
         self.long_description = long_description
