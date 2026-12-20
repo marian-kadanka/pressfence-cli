@@ -102,6 +102,13 @@ class TestUnsupportedPhp(unittest.TestCase):
         state = evaluate("<?php define('DB_NAME', 'site');\nini_set('a', 1")
         self.assertEqual(constant(state, 'DB_NAME'), b'site')
 
+    def test_object_access_is_skipped(self):
+        """Statements reading a property or calling a method are skipped."""
+        state = evaluate("<?php $prefix = $wpdb->prefix;\n"
+                         "$app->run(1);\n"
+                         "define('DB_NAME', 'site');")
+        self.assertEqual(constant(state, 'DB_NAME'), b'site')
+
     def test_unparsable_statement_before_a_closing_tag(self):
         """A skipped statement ends at a closing PHP tag."""
         state = evaluate("<?php $hosts = ['a'] ?>\n"
