@@ -1,4 +1,4 @@
-from wordfence.util.validation import ListValidator, DictionaryValidator, \
+from pressfence.util.validation import ListValidator, DictionaryValidator, \
     OptionalValueValidator, AllowedValueValidator
 from typing import Dict, Optional, Set, List
 import json

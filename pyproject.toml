@@ -14,6 +14,18 @@ description = "WordPress vulnerability and database malware scanner, a fork of W
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.8"
+keywords = [
+    "wordpress",
+    "wordpress-security",
+    "wordfence",
+    "wordfence-cli",
+    "vulnerability-scanner",
+    "malware-scanner",
+    "security-scanner",
+    "cli",
+    "cron",
+    "mysql"
+]
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
@@ -31,16 +43,20 @@ dependencies = [
 dynamic = [ "version" ]
 
 [tool.setuptools.packages.find]
-include = [ "wordfence*" ]
+include = [ "pressfence*" ]
 
 [tool.setuptools.package-data]
-"wordfence.databasescanning" = [ "rules/*.json", "rules/*.md" ]
+"pressfence.databasescanning" = [ "rules/*.json", "rules/*.md" ]
 
 [tool.setuptools.dynamic]
-version = { attr = "wordfence.version.__version__" }
+version = { attr = "pressfence.version.__version__" }
 
 [project.urls]
+Homepage = "https://github.com/marian-kadanka/pressfence-cli"
+Source = "https://github.com/marian-kadanka/pressfence-cli"
+Documentation = "https://github.com/marian-kadanka/pressfence-cli/tree/main/docs"
+Releases = "https://github.com/marian-kadanka/pressfence-cli/releases"
 "Original project" = "https://github.com/wordfence/wordfence-cli"
 
 [project.scripts]
-pressfence = "wordfence.cli.cli:main"
+pressfence = "pressfence.cli.cli:main"

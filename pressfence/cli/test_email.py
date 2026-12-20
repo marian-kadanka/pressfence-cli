@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-# wordfence.cli.cli loads the CLI's modules in the order their circular
+# pressfence.cli.cli loads the CLI's modules in the order their circular
 # imports need: email.py cannot be imported first.
 from . import cli  # noqa: F401
 from . import email

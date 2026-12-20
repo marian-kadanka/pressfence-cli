@@ -196,17 +196,17 @@ config_definitions: ConfigDefinitions = {
 }
 
 cacheable_types = {
-    'wordfence.intel.vulnerabilities.VulnerabilityIndex',
-    'wordfence.intel.vulnerabilities.ScannerVulnerability',
-    'wordfence.intel.vulnerabilities.ProductionVulnerability',
-    'wordfence.intel.vulnerabilities.Software',
-    'wordfence.intel.vulnerabilities.ProductionSoftware',
-    'wordfence.intel.vulnerabilities.SoftwareType',
-    'wordfence.intel.vulnerabilities.VersionRange',
-    'wordfence.intel.vulnerabilities.CopyrightInformation',
-    'wordfence.intel.vulnerabilities.Copyright',
-    'wordfence.intel.vulnerabilities.Cwe',
-    'wordfence.intel.vulnerabilities.Cvss'
+    'pressfence.intel.vulnerabilities.VulnerabilityIndex',
+    'pressfence.intel.vulnerabilities.ScannerVulnerability',
+    'pressfence.intel.vulnerabilities.ProductionVulnerability',
+    'pressfence.intel.vulnerabilities.Software',
+    'pressfence.intel.vulnerabilities.ProductionSoftware',
+    'pressfence.intel.vulnerabilities.SoftwareType',
+    'pressfence.intel.vulnerabilities.VersionRange',
+    'pressfence.intel.vulnerabilities.CopyrightInformation',
+    'pressfence.intel.vulnerabilities.Copyright',
+    'pressfence.intel.vulnerabilities.Cwe',
+    'pressfence.intel.vulnerabilities.Cvss'
 }
 
 examples = [

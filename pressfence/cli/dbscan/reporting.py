@@ -2,9 +2,9 @@ import json
 import uuid
 from typing import List, Optional, Dict
 
-from wordfence.databasescanning.scanner import DatabaseScanResult
-from wordfence.util.terminal import Color, escape, ESC, RESET
-from wordfence.util.json import safe_json_encode
+from pressfence.databasescanning.scanner import DatabaseScanResult
+from pressfence.util.terminal import Color, escape, ESC, RESET
+from pressfence.util.json import safe_json_encode
 from ..reporting import ReportManager, ReportColumnEnum, ReportFormatEnum, \
     ReportRecord, Report, ReportFormat, ReportColumn, ReportEmail, \
     BaseHumanReadableWriter, \

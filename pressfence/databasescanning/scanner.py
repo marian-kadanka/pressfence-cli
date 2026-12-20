@@ -6,11 +6,11 @@ from typing import Any, Callable, Deque, Dict, Generator, List, Optional, \
     Tuple, Union
 from urllib.parse import urlparse
 
-from wordfence.intel.database_rules import DatabaseRuleSet, DatabaseRule
-from wordfence.wordpress.database import WordpressDatabase, \
+from pressfence.intel.database_rules import DatabaseRuleSet, DatabaseRule
+from pressfence.wordpress.database import WordpressDatabase, \
     WordpressDatabaseConnection
-from wordfence.logging import log, VERBOSE
-from wordfence.util.timing import Timer
+from pressfence.logging import log, VERBOSE
+from pressfence.util.timing import Timer
 from . import matching
 from .matching import NAME_COLUMNS, TABLE_COLUMNS
 

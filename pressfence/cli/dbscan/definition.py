@@ -1,4 +1,4 @@
-from wordfence.wordpress.database import DEFAULT_HOST, DEFAULT_PORT, \
+from pressfence.wordpress.database import DEFAULT_HOST, DEFAULT_PORT, \
     DEFAULT_USER, DEFAULT_PREFIX, DEFAULT_COLLATION
 
 from ..subcommands import SubcommandDefinition, UsageExample

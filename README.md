@@ -12,14 +12,14 @@ Wordfence ended Wordfence CLI's Free licenses on 14 October 2026 and issues no n
 - **`vuln-scan` uses a Wordfence Intelligence API key** instead of a license: `--api-key` on the command line or `api_key = …` in the configuration file. Keys are created under Account > Integrations on wordfence.com. The API allows each key very few requests, so the fork sends none to check the key: the feed is downloaded once and kept in the cache for a day.
 - **No license is checked or needed** by any command, and the end-of-life warning and the license prompt are gone.
 - **`db-scan` is a rewrite of our own.** Only the command-line side is the original's: how databases and their credentials are found, and the report formats. What it looks for, how it looks and what it reports are new:
-  - Its rules are built by [`scripts/build-db-scan-rules.py`](scripts/build-db-scan-rules.py) from free pattern collections, listed with their licenses in [`NOTICE.md`](wordfence/databasescanning/rules/NOTICE.md), plus patterns written for this fork from published analyses of real database injections. The built rules are committed in [`default-rules.json`](wordfence/databasescanning/rules/default-rules.json).
+  - Its rules are built by [`scripts/build-db-scan-rules.py`](https://github.com/marian-kadanka/pressfence-cli/blob/main/scripts/build-db-scan-rules.py) from free pattern collections, listed with their licenses in [`NOTICE.md`](https://github.com/marian-kadanka/pressfence-cli/blob/main/pressfence/databasescanning/rules/NOTICE.md), plus patterns written for this fork from published analyses of real database injections. The built rules are committed in [`default-rules.json`](https://github.com/marian-kadanka/pressfence-cli/blob/main/pressfence/databasescanning/rules/default-rules.json).
   - Rows are read from MySQL and matched in Python, in as many processes as `--workers` sets, so no value is too long to check.
   - It reads post content, titles and excerpts, postmeta, options, comments, user and term meta, and term descriptions, on every site of a multisite network.
   - It skips post revisions other than autosaves unless `--include-revisions` is given.
   - Each finding has a severity, failure or warning, and the report can name the row (`post 53500: Cookies ENG`, `option ShortPixel-notices`); the full output highlights the matched text.
 - **Commands removed:** `malware-scan`, `remediate`, `configure` and `terms`; see below.
 
-See the [db-scan documentation](docs/db-scan/README.md) for how it works and its options.
+See the [db-scan documentation](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/README.md) for how it works and its options.
 
 ## Installation
 
@@ -29,11 +29,11 @@ Each release on the [Releases page](https://github.com/marian-kadanka/pressfence
 	sudo apt install ./pressfence.deb
 	pressfence version
 
-With [pipx](https://pipx.pypa.io/), it installs straight from this repository on GitHub, on any system with Python 3.8 or later:
+With [pipx](https://pipx.pypa.io/), it installs from [PyPI](https://pypi.org/project/pressfence/), on any system with Python 3.8 or later:
 
-	pipx install git+https://github.com/marian-kadanka/pressfence-cli.git
+	pipx install pressfence
 
-[Installation](docs/Installation.md) covers every package, installing a particular release with pipx, and installing from a checkout of this repository. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
+[Installation](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/Installation.md) covers every package, installing a particular release with pipx, and installing from a checkout of this repository. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
 
 ### Requirements
 
@@ -45,7 +45,7 @@ With [pipx](https://pipx.pypa.io/), it installs straight from this repository on
 
 ## Usage
 
-You can run `pressfence help` for a full list of options that can be passed to Pressfence CLI. Read more about the [configuration options](docs/Configuration.md) that can be passed to Pressfence CLI.
+You can run `pressfence help` for a full list of options that can be passed to Pressfence CLI. Read more about the [configuration options](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/Configuration.md) that can be passed to Pressfence CLI.
 
 #### Scanning a WordPress installation for vulnerabilities
 
@@ -53,7 +53,7 @@ Scanning the `/var/www/wordpress` directory for vulnerabilities:
 
 	pressfence vuln-scan --api-key <your API key> /var/www/wordpress
 
-A [full list of examples for the vulnerability scan](docs/vuln-scan/Examples.md) is included in our documentation.
+A [full list of examples for the vulnerability scan](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/vuln-scan/Examples.md) is included in our documentation.
 
 #### Reporting only new vulnerabilities
 
@@ -61,7 +61,7 @@ Accept every vulnerability found now, so that later scans report and email only 
 
 	pressfence vuln-scan --api-key <your API key> --update-baseline /var/www
 
-The accepted findings are added to the baseline file `~/.config/pressfence/vuln-scan-baseline.csv`, one row per site, plugin, theme or core and vulnerability, and every later `vuln-scan` leaves them out. An accepted finding stays accepted after the software is updated. To report a finding again, delete its row from the file; to see every finding in one scan, add `--no-baseline`. The [vulnerability scan options](docs/vuln-scan/Configuration.md) cover `--baseline-path` for using another file.
+The accepted findings are added to the baseline file `~/.config/pressfence/vuln-scan-baseline.csv`, one row per site, plugin, theme or core and vulnerability, and every later `vuln-scan` leaves them out. An accepted finding stays accepted after the software is updated. To report a finding again, delete its row from the file; to see every finding in one scan, add `--no-baseline`. The [vulnerability scan options](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/vuln-scan/Configuration.md) cover `--baseline-path` for using another file.
 
 #### Scanning a WordPress database for malicious code
 
@@ -69,7 +69,7 @@ Scanning the database of the site at `/var/www/wordpress`, with its credentials 
 
 	pressfence db-scan -S -w 8 -m csv --output-columns severity,table,record,rule_description /var/www/wordpress
 
-When a site's `wp-config.php` computes its database settings, for example from environment variables, the [examples](docs/db-scan/Examples.md#scanning-a-site-with-credentials-read-by-wp-cli) show how to read them with WP-CLI instead.
+When a site's `wp-config.php` computes its database settings, for example from environment variables, the [examples](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/Examples.md#scanning-a-site-with-credentials-read-by-wp-cli) show how to read them with WP-CLI instead.
 
 > [!WARNING]
 > Unlike Wordfence CLI's `db-scan`, which scans every post, Pressfence CLI's `db-scan` skips post revisions and their postmeta by default, except autosaves. Malicious code stored only in a revision is not reported. To scan every post, revisions included, add `--include-revisions`:
@@ -78,7 +78,7 @@ When a site's `wp-config.php` computes its database settings, for example from e
 > pressfence db-scan -S /var/www/wordpress --include-revisions
 > ```
 
-More [examples for the database scan](docs/db-scan/Examples.md) are included in our documentation.
+More [examples for the database scan](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/Examples.md) are included in our documentation.
 
 ## Removed commands
 
@@ -91,9 +91,9 @@ Pressfence CLI has no `malware-scan`, `remediate`, `configure` and `terms` comma
 
 ## Documentation
 
-The full documentation for Pressfence CLI can be found [here](docs/) which includes installation instructions, configuration options, detailed examples, and frequently asked questions.
+The full documentation for Pressfence CLI can be found [here](https://github.com/marian-kadanka/pressfence-cli/tree/main/docs) which includes installation instructions, configuration options, detailed examples, and frequently asked questions.
 
 ## License
 
-Pressfence CLI, like Wordfence CLI, is open source, licensed under GPLv3. The license can be found [here](LICENSE).
+Pressfence CLI, like Wordfence CLI, is open source, licensed under GPLv3. The license can be found [here](https://github.com/marian-kadanka/pressfence-cli/blob/main/LICENSE).
 

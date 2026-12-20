@@ -6,7 +6,7 @@ import os
 from argparse import ArgumentParser, Namespace
 from typing import TYPE_CHECKING, Set, List, Dict, Any, Tuple
 
-from wordfence.logging import log
+from pressfence.logging import log
 from .config_items import ConfigItemDefinition, \
     CanonicalValueExtractorInterface, Context, ArgumentType, \
     not_set_token

@@ -1,12 +1,13 @@
-from wordfence.wordpress.database import WordpressDatabase, \
+from pressfence.wordpress.database import WordpressDatabase, \
     WordpressDatabaseServer, DEFAULT_PORT, DEFAULT_COLLATION, DEFAULT_PREFIX
-from wordfence.wordpress.site import WordpressLocator, \
+from pressfence.wordpress.site import WordpressLocator, \
     WordpressSite
-from wordfence.wordpress.exceptions import WordpressException
-from wordfence.intel.database_rules import DatabaseRuleSet, load_database_rules
-from wordfence.databasescanning.scanner import DatabaseScanner, \
+from pressfence.wordpress.exceptions import WordpressException
+from pressfence.intel.database_rules import DatabaseRuleSet, \
+    load_database_rules
+from pressfence.databasescanning.scanner import DatabaseScanner, \
     DEFAULT_RULES_FILE
-from wordfence.util.validation import ListValidator, DictionaryValidator, \
+from pressfence.util.validation import ListValidator, DictionaryValidator, \
     OptionalValueValidator
 from getpass import getpass
 from typing import Optional, List, Generator

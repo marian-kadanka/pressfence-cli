@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Optional, Any, Dict, Set, Tuple, Type, Callable, Union
 from .typing import ConfigDefinitions
 
-# see wordfence/config/__init__.py for special handling of reserved names
+# see pressfence/config/__init__.py for special handling of reserved names
 invalid_config_item_names: Set[str] = {
     'subcommand',
     'trailing_arguments'

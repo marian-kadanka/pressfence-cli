@@ -7,7 +7,7 @@ if [ "$PACKAGE_TYPE" = 'deb' ]; then
 
   # build deb package
 
-  VERSION=$(python3 -c 'from wordfence import version; print(version.__version__)')
+  VERSION=$(python3 -c 'from pressfence import version; print(version.__version__)')
 
   # install build requirements
   python3 -m pip install --upgrade pip
@@ -39,7 +39,7 @@ if [ "$PACKAGE_TYPE" = 'rpm' ]; then
 
   # build RPM package
 
-  VERSION=$(python3 -c 'from wordfence import version; print(version.__version__)')
+  VERSION=$(python3 -c 'from pressfence import version; print(version.__version__)')
   SPECFILE="pressfence.spec"
 
   export PATH="${PATH}:/usr/local/bin"
@@ -68,7 +68,7 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
   # build standalone executable
   
   ARCHITECTURE=$(dpkg --print-architecture)
-  VERSION=$(python3.8 -c 'from wordfence import version; print(version.__version__)')
+  VERSION=$(python3.8 -c 'from pressfence import version; print(version.__version__)')
 
   # install build requirements
   python3.8 -m pip install --upgrade pip
@@ -79,17 +79,17 @@ if [ "$PACKAGE_TYPE" = 'standalone' ]; then
   pyinstaller \
     --name pressfence \
     --onefile \
-    --add-data wordfence/databasescanning/rules:wordfence/databasescanning/rules \
-    --hidden-import wordfence.cli.vulnscan.vulnscan \
-    --hidden-import wordfence.cli.vulnscan.definition \
-    --hidden-import wordfence.cli.help.help \
-    --hidden-import wordfence.cli.help.definition \
-    --hidden-import wordfence.cli.version.version \
-    --hidden-import wordfence.cli.version.definition \
-    --hidden-import wordfence.cli.countsites.countsites \
-    --hidden-import wordfence.cli.countsites.definition \
-    --hidden-import wordfence.cli.dbscan.dbscan \
-    --hidden-import wordfence.cli.dbscan.definition \
+    --add-data pressfence/databasescanning/rules:pressfence/databasescanning/rules \
+    --hidden-import pressfence.cli.vulnscan.vulnscan \
+    --hidden-import pressfence.cli.vulnscan.definition \
+    --hidden-import pressfence.cli.help.help \
+    --hidden-import pressfence.cli.help.definition \
+    --hidden-import pressfence.cli.version.version \
+    --hidden-import pressfence.cli.version.definition \
+    --hidden-import pressfence.cli.countsites.countsites \
+    --hidden-import pressfence.cli.countsites.definition \
+    --hidden-import pressfence.cli.dbscan.dbscan \
+    --hidden-import pressfence.cli.dbscan.definition \
     main.py
 
   # compress and copy to output volume

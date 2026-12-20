@@ -8,7 +8,7 @@ from argparse import Namespace
 from configparser import ConfigParser, NoSectionError
 from typing import TYPE_CHECKING, List, Set, Any, Callable, Optional
 
-from wordfence.logging import log
+from pressfence.logging import log
 from .config_items import Context, ConfigItemDefinition, \
     CanonicalValueExtractorInterface, not_set_token, \
     ReferenceToken, merge_config_maps

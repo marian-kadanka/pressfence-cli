@@ -31,7 +31,7 @@ def import_subcommand_module(
     target = f'.{name}.{submodule}'
     return importlib.import_module(
             target,
-            package='wordfence.cli'
+            package='pressfence.cli'
         )
 
 

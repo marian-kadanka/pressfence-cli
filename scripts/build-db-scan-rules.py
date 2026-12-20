@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Builds the default rule set of the db-scan command from free malware pattern
-collections, into wordfence/databasescanning/rules/default-rules.json.
+collections, into pressfence/databasescanning/rules/default-rules.json.
 
 Usage, from the repository root:
     python3 scripts/build-db-scan-rules.py [--maldet-sigpack PATH]
@@ -36,11 +36,11 @@ MALDET_SIGPACK_URL = 'https://cdn.rfxn.com/downloads/maldet-sigpack.tgz'
 
 DEFAULT_OUTPUT = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        'wordfence', 'databasescanning', 'rules', 'default-rules.json'
+        'pressfence', 'databasescanning', 'rules', 'default-rules.json'
     )
 
 # Tables db-scan reads, without the site's prefix; TABLE_COLUMNS in
-# wordfence/databasescanning/matching.py names the columns a rule tests.
+# pressfence/databasescanning/matching.py names the columns a rule tests.
 TABLES = [
         'posts', 'postmeta', 'options', 'comments', 'usermeta', 'termmeta',
         'term_taxonomy'
@@ -83,7 +83,7 @@ WORDPRESS_EMBED = (
     )
 
 # db-scan replaces this with the scanned site's own hosts; the same string is
-# SITE_HOSTS_PLACEHOLDER in wordfence/databasescanning/scanner.py.
+# SITE_HOSTS_PLACEHOLDER in pressfence/databasescanning/scanner.py.
 SITE_HOSTS_PLACEHOLDER = '__SITE_HOSTS__'
 
 # maldet signature families kept: injected scripts and web pages. PHP code

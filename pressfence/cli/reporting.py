@@ -12,11 +12,11 @@ from email.mime.text import MIMEText
 from email.headerregistry import Address
 from socket import gethostname
 
-from wordfence.logging import log
-from wordfence.util.io import resolve_path
-from wordfence.util.html import Document, Tag, Stylesheet, Style, RawHtml, \
+from pressfence.logging import log
+from pressfence.util.io import resolve_path
+from pressfence.util.html import Document, Tag, Stylesheet, Style, RawHtml, \
         HtmlContent
-from wordfence.util.encoding import force_encoding
+from pressfence.util.encoding import force_encoding
 from .context import CliContext
 from .io import IoManager
 from .email import Mailer

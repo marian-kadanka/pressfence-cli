@@ -4,7 +4,7 @@ FROM base as build
 WORKDIR /app
 
 # copy source code, build wheel, set up venv, and install
-COPY wordfence wordfence
+COPY pressfence pressfence
 COPY pyproject.toml pyproject.toml
 RUN pip install build~=0.10
 RUN python -m build --wheel

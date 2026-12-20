@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any, Callable, Optional, Set, Iterable, Tuple
 
 from .io import FileLock, LockType
-from .serialization import limited_deserialize
+from .serialization import limited_deserialize, SerializationException
 from ..logging import log
 
 
@@ -324,9 +324,12 @@ class Cacheable:
                 )
             if self.messenger is not None:
                 self.messenger.trigger_event(age, self.max_age, True)
+        # A SerializationException means the cached value holds a class not
+        # on the allowed list, as a value written by an older version can.
         except (
                 NoCachedValueException,
-                InvalidCachedValueException
+                InvalidCachedValueException,
+                SerializationException
                 ):
             value = self._initialize_value()
             age = self.set(cache, value)

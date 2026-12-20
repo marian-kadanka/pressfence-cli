@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from ..api.intelligence import ApiKeyRequiredException
-# Imported through wordfence.cli.cli, which loads the CLI's modules in the
+# Imported through pressfence.cli.cli, which loads the CLI's modules in the
 # order their circular imports need: context.py cannot be imported first.
 from .cli import CliContext
 

@@ -45,7 +45,7 @@ Requires:       python%{python3_pkgversion}-packaging python%{python3_pkgversion
 
 %install
 %pyproject_install
-%pyproject_save_files wordfence
+%pyproject_save_files pressfence
 
 
 # %check

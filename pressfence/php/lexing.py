@@ -3,7 +3,7 @@ import re
 from enum import Enum, auto
 from typing import Generator, BinaryIO, Optional, Union, Set
 
-from wordfence.util.encoding import bytes_to_str
+from pressfence.util.encoding import bytes_to_str
 
 
 class LexingException(Exception):
