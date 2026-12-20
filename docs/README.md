@@ -19,6 +19,7 @@ Pressfence CLI, a fork of Wordfence CLI, is a command-line scanner, written in P
 	- [Examples](vuln-scan/Examples.md)
 		- [Scanning a single WordPress installation for vulnerabilities](vuln-scan/Examples.md#scanning-a-single-wordpress-installation-for-vulnerabilities)
 		- [Writing vulnerability scan results to a CSV](vuln-scan/Examples.md#writing-vulnerability-scan-results-to-a-csv)
+		- [Reporting only new vulnerabilities](vuln-scan/Examples.md#reporting-only-new-vulnerabilities)
 		- [Running the vulnerability scan in a cron](vuln-scan/Examples.md#running-the-vulnerability-scan-in-a-cron)
 - **Database Scanning**
 	- [Subcommand Configuration](db-scan/Configuration.md)

@@ -11,6 +11,7 @@ Documentation for the `pressfence db-scan` subcommand
 	- [Scanning databases listed in a JSON file](Examples.md#scanning-databases-listed-in-a-json-file)
 	- [Listing findings one per line](Examples.md#listing-findings-one-per-line)
 	- [Writing database scan results to a CSV](Examples.md#writing-database-scan-results-to-a-csv)
+	- [Scanning revisions too](Examples.md#scanning-revisions-too)
 
 ## How db-scan works
 

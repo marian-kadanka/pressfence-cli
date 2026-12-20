@@ -65,9 +65,11 @@ The accepted findings are added to the baseline file `~/.config/pressfence/vuln-
 
 #### Scanning a WordPress database for malicious code
 
-Scanning the database of the site at `/var/www/wordpress`, with its credentials read by WP-CLI, in 8 processes, listing one line per finding:
+Scanning the database of the site at `/var/www/wordpress`, with its credentials read from its `wp-config.php`, in 8 processes, listing one line per finding:
 
-	site=/var/www/wordpress; WF_DB_PASSWORD="$(wp --path=$site config get DB_PASSWORD)" pressfence db-scan -w 8 -u "$(wp --path=$site config get DB_USER)" -D "$(wp --path=$site config get DB_NAME)" -x "$(wp --path=$site db prefix)" --password-env WF_DB_PASSWORD -m csv --output-columns severity,table,record,rule_description
+	pressfence db-scan -S -w 8 -m csv --output-columns severity,table,record,rule_description /var/www/wordpress
+
+When a site's `wp-config.php` computes its database settings, for example from environment variables, the [examples](docs/db-scan/Examples.md#scanning-a-site-with-credentials-read-by-wp-cli) show how to read them with WP-CLI instead.
 
 > [!WARNING]
 > Unlike Wordfence CLI's `db-scan`, which scans every post, Pressfence CLI's `db-scan` skips post revisions and their postmeta by default, except autosaves. Malicious code stored only in a revision is not reported. To scan every post, revisions included, add `--include-revisions`:
