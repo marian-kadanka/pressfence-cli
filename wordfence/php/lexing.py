@@ -463,6 +463,8 @@ class Lexer:
             if chunk_length >= remaining:
                 break
             remaining -= chunk_length
+            # The rest of the text starts at the beginning of the next chunk.
+            remaining_offset = 0
         return b''.join(components)
 
     def get_current_byte(self) -> bytes:
