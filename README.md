@@ -1,11 +1,11 @@
-# Pressfence CLI
+# Pressfence CLI: a Wordfence CLI alternative that needs no license
 
 Pressfence CLI is a fork of [Wordfence CLI](https://github.com/wordfence/wordfence-cli) for one job: checking WordPress sites from the command line, for example from a cron job, for two things:
 
 - plugins, themes and WordPress core with known vulnerabilities (`vuln-scan`), checked against the [Wordfence Intelligence](https://www.wordfence.com/threat-intel/) vulnerability feed;
 - malicious code stored in the sites' databases (`db-scan`), checked against rules built from free malware pattern collections.
 
-Wordfence ended Wordfence CLI's Free licenses on 14 October 2026 and issues no new licenses. The original CLI cannot run any scan without one: it validates the license with Wordfence's license server, and downloads the vulnerability feed, the malware signatures and the database rules through it. This fork needs no license.
+Wordfence ended Wordfence CLI's Free licenses on 14 October 2026 and issues no new licenses. Once its license has expired, the original CLI cannot run any scan: it validates the license with Wordfence's license server, and downloads the vulnerability feed, the malware signatures and the database rules through it. This fork needs no license, so it can take the place of Wordfence CLI wherever the Wordfence CLI license has expired.
 
 ## What this fork changes
 
