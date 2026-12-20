@@ -26,6 +26,7 @@ These arguments apply to all subcommands.
 	* `--smtp-tls-mode`: The SSL/TLS mode to use when communicating with the SMTP server. none disables TLS entirely. smtps requires TLS for all communication while starttls will negotiate TLS if supported using the STARTTLS SMTP command. Options: `none`, `smtps`, `starttls` (default: `starttls`)
 	* `--smtp-user`: The username for authenticating with the SMTP server.
 	* `--smtp-password`: The password for authentication with the SMTP server. This should generally be specified in an INI file as including passwords as command line arguments can expose them to other users on the same system.
+	* `--smtp-password-env`: The name of an environment variable holding the password for authentication with the SMTP server, used when `--smtp-password` is not given; for example a password Docker or systemd passes in, as [Email](Email.md#passing-the-smtp-password-in-an-environment-variable) shows. An unset or empty variable stops the email with an error naming it.
 	* `--sendmail-path`: The path to the sendmail executable. This will be used to send email if SMTP is not configured. (default: `sendmail`)
 
 **Logging:**
@@ -61,6 +62,7 @@ smtp_port = <port for SMTP server for mailing reports>
 smtp_tls_mode = [none|smtps|starttls]
 smtp_user = <username>
 smtp_password = [on|off]
+smtp_password_env = <name of an environment variable holding the SMTP password>
 sendmail_path = <path to sendmail executable, used when SMTP is not configured>
 cache_directory = <path to a directory to use for caching>
 cache = [on|off]

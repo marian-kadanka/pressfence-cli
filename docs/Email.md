@@ -13,9 +13,16 @@ The following command line arguments can be supplied to either the vulnerability
 	* `--smtp-tls-mode`: The SSL/TLS mode to use when communicating with the SMTP server. none disables TLS entirely. smtps requires TLS for all communication while starttls will negotiate TLS if supported using the STARTTLS SMTP command. Options: `none`, `smtps`, `starttls` (default: `starttls`)
 	* `--smtp-user`: The username for authenticating with the SMTP server.
 	* `--smtp-password`: The password for authentication with the SMTP server. This should generally be specified in an INI file as including passwords as command line arguments can expose them to other users on the same system.
+	* `--smtp-password-env`: The name of an environment variable holding the password for authentication with the SMTP server, used when `--smtp-password` is not given; for example a password Docker or systemd passes in, as below. An unset or empty variable stops the email with an error naming it.
 	* `--sendmail-path`: The path to the sendmail executable. This will be used to send email if SMTP is not configured. (default: `sendmail`)
 
 If you do not have access to an external SMTP server, `sendmail` can be used as a local relay. We recommend going through the process of authenticating your server as an email sender using SPF, DKIM, and DMARC to prevent emails from CLI from being flagged as spam.
+
+## Passing the SMTP password in an environment variable
+
+Where the password already reaches the scan in an environment variable, name the variable with `--smtp-password-env` instead of writing the password into the INI file: Docker sets it with `-e` or `--env-file`, systemd with `Environment=` or `EnvironmentFile=` in the service. For example, with `SMTP_PASSWORD=…` in `smtp.env`:
+
+	docker run --env-file smtp.env -v /var/www:/var/www pressfence-cli:latest vuln-scan --api-key <your API key> --email you@example.com --smtp-host smtp.example.com --smtp-user you@example.com --smtp-password-env SMTP_PASSWORD /var/www/wordpress
 
 ## Attaching Output Files
 

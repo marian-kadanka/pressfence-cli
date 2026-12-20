@@ -3,7 +3,7 @@ from email.message import Message
 from email.headerregistry import Address
 from enum import Enum
 from typing import Optional
-from os import popen, getuid
+from os import popen, getuid, environ
 from socket import gethostname
 from pwd import getpwuid
 
@@ -89,14 +89,21 @@ class SendmailSender(Sender):
 def initialize_sender(config: Config) -> Sender:
     if config.smtp_host is None:
         return SendmailSender(config.sendmail_path)
-    else:
-        return SmtpSender(
-                config.smtp_host,
-                config.smtp_port,
-                SmtpTlsMode(config.smtp_tls_mode),
-                config.smtp_user,
-                config.smtp_password
-            )
+    password = config.smtp_password
+    if password is None and config.smtp_password_env is not None:
+        password = environ.get(config.smtp_password_env)
+        if not password:
+            raise EmailException(
+                    f'The environment variable {config.smtp_password_env} '
+                    'that should hold the SMTP password is not set'
+                )
+    return SmtpSender(
+            config.smtp_host,
+            config.smtp_port,
+            SmtpTlsMode(config.smtp_tls_mode),
+            config.smtp_user,
+            password
+        )
 
 
 def generate_default_from_address(display_name: str) -> Address:

@@ -100,6 +100,16 @@ config_definitions = {
         "default": None,
         "category": "Email"
     },
+    "smtp-password-env": {
+        "description": "The name of an environment variable holding the "
+                       "password for authentication with the SMTP server, "
+                       "used when --smtp-password is not given; for example "
+                       "a password Docker or systemd passes in.",
+        "context": "ALL",
+        "argument_type": "OPTION",
+        "default": None,
+        "category": "Email"
+    },
     "sendmail-path": {
         "description": "The path to the sendmail executable. This will be "
                        "used to send email if SMTP is not configured.",
