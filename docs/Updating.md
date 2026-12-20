@@ -24,6 +24,16 @@ Download and extract the new executable, and copy it over the old one:
 	tar xzf pressfence_amd64.tar.gz
 	sudo cp pressfence /usr/local/bin/
 
+## From PyPI
+
+With pipx:
+
+	pipx upgrade pressfence
+
+With pip, in the Python environment it was installed into:
+
+	pip install --upgrade pressfence
+
 ## Python wheel with `pipx`
 
 Copy the link of the new release's `.whl` file from the Releases page, and install it over the old one:

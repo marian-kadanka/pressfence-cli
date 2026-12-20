@@ -33,6 +33,10 @@ With [pipx](https://pipx.pypa.io/), it installs from [PyPI](https://pypi.org/pro
 
 	pipx install pressfence
 
+With pip, it installs into the current Python environment, for example a virtual environment:
+
+	pip install pressfence
+
 [Installation](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/Installation.md) covers every package, installing a particular release with pipx, and installing from a checkout of this repository. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
 
 ### Requirements

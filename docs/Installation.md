@@ -1,6 +1,6 @@
 # Installation
 
-Each release of Pressfence CLI on the [Releases page](https://github.com/marian-kadanka/pressfence-cli/releases) carries a Debian package, an RPM package for Enterprise Linux 9, a standalone executable for 64-bit x86 Linux and a Python wheel. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
+Each release of Pressfence CLI on the [Releases page](https://github.com/marian-kadanka/pressfence-cli/releases) carries a Debian package, an RPM package for Enterprise Linux 9, a standalone executable for 64-bit x86 Linux and a Python wheel, and is published on [PyPI](https://pypi.org/project/pressfence/) as `pressfence`. `pip install wordfence` and the packages of Wordfence CLI install the original Wordfence CLI, not this fork.
 
 The links below download the files of the latest release. Once Pressfence CLI is installed, we recommend [reviewing the configuration](Configuration.md) to set your Wordfence Intelligence API key, followed by [running your first scan](vuln-scan/Examples.md).
 
@@ -52,6 +52,20 @@ Verify the executable works correctly on your system:
 Then copy it to a directory on your `PATH`, for example:
 
 	sudo cp pressfence /usr/local/bin/
+
+## From PyPI
+
+Pressfence CLI is published on [PyPI](https://pypi.org/project/pressfence/) as `pressfence`, for any system with Python 3.8 or later. [pipx](https://pipx.pypa.io/) installs it into an environment of its own and puts the `pressfence` command into `~/.local/bin`:
+
+	pipx install pressfence
+
+To install a particular release instead, give its version:
+
+	pipx install pressfence==1.4.0
+
+pip installs it into the current Python environment, for example a virtual environment:
+
+	pip install pressfence
 
 ## Python wheel with `pipx`
 
