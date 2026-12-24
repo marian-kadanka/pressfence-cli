@@ -24,20 +24,28 @@ Provide a JSON file that lists one or more database configurations. Each entry m
 
 	pressfence db-scan /etc/pressfence/databases.json
 
-## Listing findings one per line
+## Listing matches one per line
 
-Print each finding's severity, table, row and rule, without the row's content.
+Print each match's severity, rule, table, column and row, without the stored value.
 
-	pressfence db-scan -S /var/www/wordpress -m csv --output-columns severity,table,record,rule_description
+	pressfence db-scan -S /var/www/wordpress -m csv --output-columns severity,rule_description,table,column,key
 
 ## Writing database scan results to a CSV
 
 Output scan results to a CSV file with headers and explicitly selected columns.
 
-	pressfence db-scan -S /var/www/wordpress --output-format csv --output-columns severity,table,record,rule_description,row --output-headers --output-path /home/username/db-scan-results.csv
+	pressfence db-scan -S /var/www/wordpress --output-format csv --output-columns severity,rule_id,table,column,key,text,decoded_text --output-headers --output-path /home/username/db-scan-results.csv
 
 ## Scanning revisions too
 
 Scan every post revision and its postmeta, for example after an incident; by default only autosaves are scanned among revisions.
 
 	pressfence db-scan -S /var/www/wordpress --include-revisions
+
+## Reporting only new findings
+
+Accept every rule match found in the databases of the sites under `/var/www` now, so that later scans report and email only rows with a new match. The accepted matches are added to `~/.config/pressfence/db-scan-baseline.csv`, which every later scan reads:
+
+	pressfence db-scan -S --update-baseline /var/www
+
+A rule stays accepted in a row when the row is edited. A rule not accepted in a row brings the row back, with every match in it listed. To report a match again, delete its line from the file; to see every finding once, add `--no-baseline`.

@@ -14,9 +14,9 @@ Wordfence ended Wordfence CLI's Free licenses on 14 October 2026 and issues no n
 - **`db-scan` is a rewrite of our own.** Only the command-line side is the original's: how databases and their credentials are found, and the report formats. What it looks for, how it looks and what it reports are new:
   - Its rules are built by [`scripts/build-db-scan-rules.py`](https://github.com/marian-kadanka/pressfence-cli/blob/main/scripts/build-db-scan-rules.py) from free pattern collections, listed with their licenses in [`NOTICE.md`](https://github.com/marian-kadanka/pressfence-cli/blob/main/pressfence/databasescanning/rules/NOTICE.md), plus patterns written for this fork from published analyses of real database injections. The built rules are committed in [`default-rules.json`](https://github.com/marian-kadanka/pressfence-cli/blob/main/pressfence/databasescanning/rules/default-rules.json).
   - Rows are read from MySQL and matched in Python, in as many processes as `--workers` sets, so no value is too long to check.
-  - It reads post content, titles and excerpts, postmeta, options, comments, user and term meta, and term descriptions, on every site of a multisite network.
+  - It reads every text column of every table in the database, plugins' tables included, apart from the log tables of some plugins, which record what visitors send; [the documentation](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/README.md#log-tables-that-are-not-scanned) lists them and explains why; `--include-log-tables` scans them too.
   - It skips post revisions other than autosaves unless `--include-revisions` is given.
-  - Each finding has a severity, failure or warning, and the report can name the row (`post 53500: Cookies ENG`, `option ShortPixel-notices`); the full output highlights the matched text.
+  - Each finding has a severity, failure or warning, and the report names the row by its table and primary key (`wp_options 1532`); the full output highlights the matched text.
 - **Commands removed:** `malware-scan`, `remediate`, `configure` and `terms`; see below.
 
 See the [db-scan documentation](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/README.md) for how it works and its options.
@@ -69,9 +69,9 @@ The accepted findings are added to the baseline file `~/.config/pressfence/vuln-
 
 #### Scanning a WordPress database for malicious code
 
-Scanning the database of the site at `/var/www/wordpress`, with its credentials read from its `wp-config.php`, in 8 processes, listing one line per finding:
+Scanning the database of the site at `/var/www/wordpress`, with its credentials read from its `wp-config.php`, in 8 processes, listing one line per match:
 
-	pressfence db-scan -S -w 8 -m csv --output-columns severity,table,record,rule_description /var/www/wordpress
+	pressfence db-scan -S -w 8 -m csv --output-columns severity,rule_description,table,column,key /var/www/wordpress
 
 When a site's `wp-config.php` computes its database settings, for example from environment variables, the [examples](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/Examples.md#scanning-a-site-with-credentials-read-by-wp-cli) show how to read them with WP-CLI instead.
 
@@ -81,6 +81,14 @@ When a site's `wp-config.php` computes its database settings, for example from e
 > ```
 > pressfence db-scan -S /var/www/wordpress --include-revisions
 > ```
+
+#### Reporting only new database findings
+
+Accept every rule match found now, so that later scans report and email only rows with a new match:
+
+	pressfence db-scan -S --update-baseline /var/www
+
+The accepted matches are added to the baseline file `~/.config/pressfence/db-scan-baseline.csv`, one line per database, table, row and rule, and every later `db-scan` leaves out a row whose every match is accepted. A database is named by its server, port and name, such as `localhost:3306/wordpress`, and a row by its table and primary key. When a rule not accepted in a row starts to match it, the row is reported again under that rule, with every match in it listed and the accepted ones marked. The matched text is not part of an accepted match, so a rule stays accepted in a row when the row is edited. To report a match again, delete its line from the file; to see every finding in one scan, add `--no-baseline`. The [database scan options](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/Configuration.md) cover `--baseline-path` for using another file.
 
 More [examples for the database scan](https://github.com/marian-kadanka/pressfence-cli/blob/main/docs/db-scan/Examples.md) are included in our documentation.
 

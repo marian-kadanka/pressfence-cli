@@ -3,6 +3,7 @@ from pressfence.wordpress.database import DEFAULT_HOST, DEFAULT_PORT, \
 
 from ..subcommands import SubcommandDefinition, UsageExample
 from ..config.typing import ConfigDefinitions
+from ..config.defaults import DB_SCAN_BASELINE_DEFAULT_PATH
 
 from .reporting import DATABASE_SCAN_REPORT_CONFIG_OPTIONS
 
@@ -157,29 +158,72 @@ config_definitions: ConfigDefinitions = {
         "argument_type": "FLAG",
         "default": False
     },
+    "include-log-tables": {
+        "description": "Also scan the log tables of the plugins that "
+                       "db-scan skips by default because they record what "
+                       "visitors send.",
+        "context": "ALL",
+        "argument_type": "FLAG",
+        "default": False
+    },
     "exclude-rules": {
         "short_name": "e",
-        "description": "Specify rule IDs to ignore when scanning. May be "
-                       "comma-delimited and/or repeated.",
+        "description": "Specify rule IDs to ignore when scanning, such as "
+                       "ishacked-inline-script. May be comma-delimited "
+                       "and/or repeated.",
         "context": "ALL",
         "argument_type": "OPTION_REPEATABLE",
         "default": None,
         "meta": {
             "separator": ",",
-            "value_type": int
+            "value_type": str
         }
     },
     "include-rules": {
         "short_name": "i",
-        "description": "Specify rule IDs to include when scanning. May be "
-                       "comma-delimited and/or repeated.",
+        "description": "Specify rule IDs to include when scanning, such as "
+                       "ishacked-inline-script. May be comma-delimited "
+                       "and/or repeated.",
         "context": "ALL",
         "argument_type": "OPTION_REPEATABLE",
         "default": None,
         "meta": {
             "separator": ",",
-            "value_type": int
+            "value_type": str
         }
+    },
+    "baseline": {
+        "description": "Leave out the rows all of whose rule matches are "
+                       "accepted in the baseline file (see --baseline-path), "
+                       "so that only rows with a new match are reported and "
+                       "emailed. This is the default behavior; --no-baseline "
+                       "reports every row.",
+        "context": "ALL",
+        "argument_type": "FLAG",
+        "default": True
+    },
+    "baseline-path": {
+        "description": "The baseline file: a CSV file of accepted rule "
+                       "matches, one per row, identified by the database's "
+                       "server, port and name, the table, the row's key "
+                       "(its primary key, else the table's first unique key, "
+                       "else its auto-increment column, else a checksum of "
+                       "the whole row) and the rule ID.",
+        "context": "ALL",
+        "argument_type": "OPTION",
+        "default": DB_SCAN_BASELINE_DEFAULT_PATH,
+        "meta": {
+            "accepts_file": True
+        }
+    },
+    "update-baseline": {
+        "description": "Accept every rule match of this scan: the rows with "
+                       "a match not yet in the baseline file are reported, "
+                       "all their matches are added to it, and no email is "
+                       "sent. Rows already in the file are kept.",
+        "context": "ALL",
+        "argument_type": "FLAG",
+        "default": False
     }
 }
 

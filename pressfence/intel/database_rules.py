@@ -8,16 +8,18 @@ class DatabaseRule:
 
     def __init__(
                 self,
-                identifier: int,
-                tables: Optional[Set[str]] = None,
+                identifier: str,
                 match: Optional[Dict] = None,
                 description: Optional[str] = None,
                 severity: str = 'failure',
-                source: Optional[str] = None
+                source: Optional[str] = None,
+                version: int = 1,
+                general: bool = False
             ):
         """
-        @param identifier  The rule's ID.
-        @param tables      Tables the rule scans, without the site's prefix.
+        A pattern db-scan looks for in every text column of every table.
+
+        @param identifier  The rule's ID, such as ishacked-inline-script.
         @param match       What the rule looks for: kind ('regex' or 'hex'),
                            pattern, and the optional flags, unless and
                            option_name, as in the rules file.
@@ -25,13 +27,21 @@ class DatabaseRule:
         @param severity    'failure' for code that is malicious wherever it
                            is found, 'warning' for code worth a look.
         @param source      The collection the rule's pattern comes from.
+        @param version     Raised when a change to the rule should bring the
+                           rows the baseline accepts it in back into the
+                           report.
+        @param general     True for a rule finding code or text legitimate
+                           content also holds, worth a look only; False for
+                           one finding a particular technique or a known
+                           piece of malware, which heads a row both match.
         """
         self.identifier = identifier
-        self.tables = tables
         self.match = match
         self.description = description
         self.severity = severity
         self.source = source
+        self.version = version
+        self.general = general
 
     def __hash__(self):
         return hash(self.identifier)
@@ -46,58 +56,34 @@ class DatabaseRule:
 class DatabaseRuleSet:
 
     def __init__(self):
-        self.rules = {}
-        self.table_rules = {}
-        self.global_rules = set()
+        self.rules: Dict[str, DatabaseRule] = {}
 
     def add_rule(self, rule: DatabaseRule) -> None:
         if rule.identifier in self.rules:
-            raise Exception('Duplicate rule ID: {rule.identifier}')
+            raise Exception(f'Duplicate rule ID: {rule.identifier}')
         self.rules[rule.identifier] = rule
-        if rule.tables is None:
-            self.global_rules.add(rule)
-        else:
-            for table in rule.tables:
-                if table not in self.table_rules:
-                    self.table_rules[table] = set()
-                self.table_rules[table].add(rule)
 
-    def remove_rule(self, rule_id: int) -> None:
-        try:
-            rule = self.rules.pop(rule_id)
-            if rule.tables is None:
-                self.global_rules.discard(rule)
-            else:
-                for table in rule.tables:
-                    if table in list(self.table_rules.keys()):
-                        table_rules = self.table_rules[table]
-                        table_rules.discard(rule)
-                        if len(table_rules) == 0:
-                            del self.table_rules[table]
-        except KeyError:
-            pass  # Rule doesn't exist, no need to remove
+    def remove_rule(self, rule_id: str) -> None:
+        self.rules.pop(rule_id, None)
 
-    def get_rules(self, table: str) -> List[DatabaseRule]:
-        rules = []
-        try:
-            rules.extend(self.table_rules[table])
-        except KeyError:
-            pass  # There are no table rules
-        rules.extend(self.global_rules)
+    def get_rules(self) -> List[DatabaseRule]:
         # A row is reported under the first rule it matches, so the order
-        # has to be fixed: the default rules number failures below warnings.
-        return sorted(rules, key=lambda rule: rule.identifier)
+        # has to be fixed: failures first, specific rules before general
+        # ones, then by ID.
+        return sorted(
+                self.rules.values(),
+                key=lambda rule: (
+                    rule.severity != 'failure', rule.general, rule.identifier
+                )
+            )
 
-    def get_targeted_tables(self) -> List[str]:
-        return self.table_rules.keys()
-
-    def get_rule(self, identifier: int) -> DatabaseRule:
+    def get_rule(self, identifier: str) -> DatabaseRule:
         return self.rules[identifier]
 
     def filter_rules(
                 self,
-                included: Optional[Set[int]] = None,
-                excluded: Optional[Set[int]] = None
+                included: Optional[Set[str]] = None,
+                excluded: Optional[Set[str]] = None
             ):
         if included is not None:
             for rule_id in list(self.rules.keys()):
@@ -116,8 +102,9 @@ REGEX_VALIDATOR = DictionaryValidator({
 
 JSON_VALIDATOR = ListValidator(
         DictionaryValidator({
-                'id': int,
-                'tables': ListValidator(str),
+                'id': str,
+                'version': int,
+                'general': bool,
                 'kind': AllowedValueValidator({'regex', 'hex'}),
                 'pattern': str,
                 'flags': str,
@@ -127,7 +114,8 @@ JSON_VALIDATOR = ListValidator(
                 'description': OptionalValueValidator(str),
                 'source': str
             }, optional_keys={
-                'flags', 'unless', 'option_name', 'description', 'source'
+                'version', 'general', 'flags', 'unless', 'option_name',
+                'description', 'source'
             })
     )
 
@@ -141,14 +129,15 @@ def parse_database_rules(data) -> DatabaseRuleSet:
     for rule_data in data:
         rule = DatabaseRule(
                 identifier=rule_data['id'],
-                tables=rule_data['tables'],
                 match={
                     key: rule_data[key]
                     for key in MATCH_KEYS if key in rule_data
                 },
                 description=rule_data.get('description'),
                 severity=rule_data['severity'],
-                source=rule_data.get('source')
+                source=rule_data.get('source'),
+                version=rule_data.get('version', 1),
+                general=rule_data.get('general', False)
             )
         rule_set.add_rule(rule)
     return rule_set

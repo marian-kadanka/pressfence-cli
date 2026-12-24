@@ -29,7 +29,7 @@ Pressfence CLI, a fork of Wordfence CLI, is a command-line scanner, written in P
 		- [Scanning a site with credentials read by WP-CLI](db-scan/Examples.md#scanning-a-site-with-credentials-read-by-wp-cli)
 		- [Automatically locating WordPress installations](db-scan/Examples.md#automatically-locating-wordpress-installations)
 		- [Scanning databases listed in a JSON file](db-scan/Examples.md#scanning-databases-listed-in-a-json-file)
-		- [Listing findings one per line](db-scan/Examples.md#listing-findings-one-per-line)
+		- [Listing matches one per line](db-scan/Examples.md#listing-matches-one-per-line)
 		- [Writing database scan results to a CSV](db-scan/Examples.md#writing-database-scan-results-to-a-csv)
 		- [Scanning revisions too](db-scan/Examples.md#scanning-revisions-too)
 - [Autocomplete of CLI's subcommands and parameters](Autocomplete.md)

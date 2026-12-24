@@ -24,7 +24,7 @@ def pattern(kind: str, value: str, severity: str = 'Failure', **arguments):
     @param kind      'regex', 'text' or 'hex', as Pattern takes it.
     @param value     The pattern in the form kind names.
     @param severity  build.FAILURE or build.WARNING.
-    @param arguments Other arguments of Pattern: tables, exceptions.
+    @param arguments Other arguments of Pattern: exceptions, option_name.
     @return A pattern from a made-up source.
     """
     return build.Pattern('Test', 'Test pattern', severity, kind, value,
@@ -194,16 +194,12 @@ class TestRuleMatch(unittest.TestCase):
 
 class TestRules(unittest.TestCase):
 
-    def test_one_rule_per_table(self):
-        """A pattern becomes one rule for each of its tables."""
-        rules = list(build.rules([
-                pattern('text', 'abc', tables=['posts', 'options'])
-            ]))
-        self.assertEqual(
-                [rule['tables'] for rule in rules],
-                [['posts'], ['options']]
-            )
-        self.assertEqual(rules[1]['pattern'], 'abc')
+    def test_one_rule_per_pattern(self):
+        """A pattern becomes one rule, which names no table."""
+        rules = list(build.rules([pattern('text', 'abc')]))
+        self.assertEqual(len(rules), 1)
+        self.assertNotIn('tables', rules[0])
+        self.assertEqual(rules[0]['pattern'], 'abc')
         self.assertEqual(
                 (rules[0]['severity'], rules[0]['description'],
                  rules[0]['source']),
@@ -213,31 +209,96 @@ class TestRules(unittest.TestCase):
     def test_list_values_are_deduplicated(self):
         """A pattern whose value is a list builds rules like any other."""
         rules = list(build.rules([
-                pattern('bytes', ['ab'], tables=['posts']),
-                pattern('bytes', ['ab'], tables=['posts'])
+                pattern('bytes', ['ab']),
+                pattern('bytes', ['ab'])
             ]))
         self.assertEqual(len(rules), 1)
 
     def test_duplicates_are_dropped(self):
         """The same pattern from two sources gives one set of rules."""
         rules = list(build.rules([
-                pattern('text', 'abc', tables=['posts']),
-                pattern('text', 'abc', tables=['posts'])
+                pattern('text', 'abc'),
+                pattern('text', 'abc')
             ]))
         self.assertEqual(len(rules), 1)
 
-    def test_ids_are_stable_and_ordered_by_severity(self):
+    def test_registry_gives_ids_versions_and_order(self):
         """
-        IDs depend only on the pattern and table, and failures are below
-        200000000, where warnings start.
+        Each rule gets the ID, version and generality of its registry entry,
+        failures first and specific rules before general ones, and no
+        fingerprint is written.
         """
-        failure = pattern('text', 'abc', tables=['posts'])
-        warning = pattern('text', 'abd', build.WARNING, tables=['posts'])
-        first = [rule['id'] for rule in build.rules([failure, warning])]
-        second = [rule['id'] for rule in build.rules([warning, failure])]
-        self.assertEqual(first, list(reversed(second)))
-        self.assertTrue(100000000 <= first[0] < 200000000)
-        self.assertTrue(200000000 <= first[1] < 300000000)
+        built = list(build.rules([
+                build.Pattern('Test', name, severity, 'text', name)
+                for name, severity in (
+                    ('a', build.WARNING), ('b', build.FAILURE),
+                    ('c', build.WARNING), ('d', build.FAILURE)
+                )
+            ]))
+        general = {'a': False, 'b': True, 'c': False, 'd': False}
+        registry = {
+                rule['id']: (
+                    f'test-{rule["id"][1]}', 2, rule['fingerprint'],
+                    general[rule['id'][1]]
+                )
+                for rule in built
+            }
+        rules = build.assign_ids(built, registry)
+        self.assertEqual(
+                [(rule['id'], rule['version'], rule['general'])
+                 for rule in rules],
+                [('test-d', 2, False), ('test-b', 2, True),
+                 ('test-a', 2, False), ('test-c', 2, False)]
+            )
+        self.assertNotIn('fingerprint', rules[0])
+
+    def test_rule_without_entry_stops_the_build(self):
+        """A rule the registry does not name stops the build."""
+        with self.assertRaises(SystemExit) as stopped:
+            build.assign_ids(list(build.rules([pattern('text', 'abc')])), {})
+        self.assertIn("('test-test-pattern', 1, ", str(stopped.exception))
+
+    def test_unclassified_rule_stops_the_build(self):
+        """An entry that does not say whether its rule is general stops it."""
+        built = list(build.rules([pattern('text', 'abc')]))
+        registry = {
+                built[0]['id']: ('test-pattern', 1, built[0]['fingerprint'],
+                                 None)
+            }
+        with self.assertRaises(SystemExit) as stopped:
+            build.assign_ids(built, registry)
+        self.assertIn('Not classified: test-pattern', str(stopped.exception))
+
+    def test_changed_rule_stops_the_build(self):
+        """
+        A rule whose pattern or severity changed since its entry was written
+        stops the build, until the entry is confirmed.
+        """
+        built = list(build.rules([pattern('text', 'abc')]))
+        registry = {
+                built[0]['id']: (
+                    'test-pattern', 1, built[0]['fingerprint'], False
+                )
+            }
+        for changed in (pattern('text', 'abd'),
+                        pattern('text', 'abc', build.WARNING)):
+            with self.assertRaises(SystemExit) as stopped:
+                build.assign_ids(list(build.rules([changed])), registry)
+            self.assertIn('Changed: test-pattern', str(stopped.exception))
+
+    def test_two_rules_with_one_id_stop_the_build(self):
+        """Two registry entries giving one ID stop the build."""
+        built = list(build.rules([
+                pattern('text', 'abc'),
+                build.Pattern('Test', 'Other', build.FAILURE, 'text', 'abd')
+            ]))
+        registry = {
+                rule['id']: ('test-pattern', 1, rule['fingerprint'], False)
+                for rule in built
+            }
+        with self.assertRaises(SystemExit) as stopped:
+            build.assign_ids(built, registry)
+        self.assertIn('test-pattern is given twice', str(stopped.exception))
 
 
 class TestAtomicGroups(unittest.TestCase):
@@ -318,3 +379,117 @@ class TestAtomicGroups(unittest.TestCase):
         self.assertIsNone(
                 re.search(regex['pattern'], "preg_replace('/a/i', $b, $c)")
             )
+
+
+class TestDropCovered(unittest.TestCase):
+
+    def build(self, *patterns) -> tuple:
+        """
+        @param patterns (name, severity, kind, value) of each pattern,
+                        optionally followed by an option_name pattern.
+        @return The names of the rules kept and of those left out.
+        """
+        built = list(build.rules([
+                build.Pattern(
+                    'Test', name, severity, kind, value,
+                    option_name=extra[0] if extra else None
+                )
+                for name, severity, kind, value, *extra in patterns
+            ]))
+        kept, dropped = build.drop_covered(built)
+        for _rule, cover in dropped:
+            self.assertIn(cover, kept)
+        return (
+                sorted(rule['description'] for rule in kept),
+                sorted(rule['description'] for rule, _cover in dropped)
+            )
+
+    def test_rule_covered_by_a_wider_rule_is_left_out(self):
+        """'buy cialis' is left out where '/cialis/i' is as severe."""
+        kept, dropped = self.build(
+                ('pharma', build.WARNING, 'text', 'buy cialis'),
+                ('spam', build.WARNING, 'regex', '/cialis/i')
+            )
+        self.assertEqual(kept, ['spam'])
+        self.assertEqual(dropped, ['pharma'])
+
+    def test_rule_anchored_to_a_whole_value_covers_nothing(self):
+        """
+        '^str_rot13$' matches the text 'str_rot13' but not the same word in a
+        sentence, so it does not stand in for '/str_rot13/i'.
+        """
+        kept, dropped = self.build(
+                ('word', build.WARNING, 'regex', '/str_rot13/i'),
+                ('value', build.FAILURE, 'regex', '/^\\s*str_rot13\\s*$/i')
+            )
+        self.assertEqual(dropped, [])
+
+    def test_less_severe_rule_covers_nothing(self):
+        """A warning never stands in for a failure."""
+        kept, dropped = self.build(
+                ('pharma', build.FAILURE, 'text', 'buy cialis'),
+                ('spam', build.WARNING, 'regex', '/cialis/i')
+            )
+        self.assertEqual(dropped, [])
+
+    def test_one_of_equal_rules_is_kept(self):
+        """Of two rules matching the same texts, one is left out."""
+        kept, dropped = self.build(
+                ('first', build.FAILURE, 'text', 'abc'),
+                ('second', build.FAILURE, 'regex', '/abc/i')
+            )
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(len(dropped), 1)
+
+    def test_rule_is_left_out_only_for_a_kept_rule(self):
+        """
+        'y' covers 'xyz' and 'y(?!z)' covers 'y' but not 'xyz': 'xyz' stays
+        unless the rule covering it is kept.
+        """
+        self.build(
+                ('xyz', build.FAILURE, 'regex', '/xyz/'),
+                ('y', build.FAILURE, 'regex', '/y/'),
+                ('y-not-z', build.FAILURE, 'regex', '/y(?!z)/')
+            )
+
+    def test_rule_without_texts_is_never_left_out(self):
+        """
+        No text can be built for '(?<=a)b', since a lookbehind adds none, so
+        nothing is known to cover it.
+        """
+        kept, dropped = self.build(
+                ('behind', build.WARNING, 'regex', '/(?<=a)b/'),
+                ('b', build.WARNING, 'regex', '/b/')
+            )
+        self.assertEqual(dropped, [])
+
+    def test_option_name_rules_are_never_left_out(self):
+        """A rule limited to some option names covers and loses nothing."""
+        kept, dropped = self.build(
+                ('named', build.WARNING, 'text', 'buy cialis', '/^widget_/'),
+                ('spam', build.WARNING, 'regex', '/cialis/i')
+            )
+        self.assertEqual(dropped, [])
+        kept, dropped = self.build(
+                ('pharma', build.WARNING, 'text', 'buy cialis'),
+                ('named', build.WARNING, 'regex', '/cialis/i', '/^widget_/')
+            )
+        self.assertEqual(dropped, [])
+
+    def test_texts_of_alternatives_hex_and_atomic_groups(self):
+        """
+        Texts are built for each alternative, from a hex signature, and for
+        a rewritten atomic group, and the rule itself matches each of them.
+        """
+        rules = list(build.rules([
+                build.Pattern('Test', 'alt', build.FAILURE, 'regex',
+                              '/a(?:bb|cc)d/'),
+                build.Pattern('Test', 'hex', build.FAILURE, 'hex', '616263'),
+                build.Pattern('Test', 'atomic', build.FAILURE, 'regex',
+                              '/(?>x+)y/')
+            ]))
+        texts = {rule['description']: build.sample_texts(rule)
+                 for rule in rules}
+        self.assertEqual(texts['alt'], ['abbd', 'accd'])
+        self.assertEqual(texts['hex'], ['abc'])
+        self.assertEqual(texts['atomic'], ['xy'])
