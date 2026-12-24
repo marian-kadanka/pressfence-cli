@@ -5,7 +5,7 @@ requires = [ "setuptools>=65" ]
 [project]
 name = "pressfence"
 authors = [
-    { name = "Wordfence", email = "opensource@wordfence.com" }
+    { name = "Marian Kadanka", email = "marian@kadanka.net" }
 ]
 maintainers = [
     { name = "Marian Kadanka", email = "marian@kadanka.net" }

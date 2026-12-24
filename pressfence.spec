@@ -6,7 +6,7 @@ Release:        1%{?dist}
 Summary:        WordPress vulnerability and database malware scanner, a fork of Wordfence CLI
 
 License:        GPLv3
-URL:            https://github.com/wordfence/wordfence-cli
+URL:            https://github.com/marian-kadanka/pressfence-cli
 Source0:        v%{version}.tar.gz
 
 BuildArch:      noarch

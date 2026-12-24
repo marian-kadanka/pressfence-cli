@@ -46,7 +46,7 @@ class ExceptionHandler:
         return 1
 
 
-class WordfenceCli:
+class PressfenceCli:
 
     def __init__(self, exception_handler: ExceptionHandler):
         self.exception_handler = exception_handler
@@ -129,7 +129,7 @@ class WordfenceCli:
 def invoke_cli():
     exception_handler = ExceptionHandler()
     try:
-        cli = WordfenceCli(exception_handler)
+        cli = PressfenceCli(exception_handler)
         return cli.invoke()
     except KeyboardInterrupt:
         return 130

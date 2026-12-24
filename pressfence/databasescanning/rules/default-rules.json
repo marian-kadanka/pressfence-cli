@@ -55,7 +55,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 100333330,
@@ -67,7 +67,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Base64 decoded by a script outside settings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 100404718,
@@ -102,7 +102,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 100726221,
@@ -242,7 +242,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 103022487,
@@ -312,7 +312,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 103988022,
@@ -323,7 +323,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 104118212,
@@ -392,7 +392,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 104604681,
@@ -415,7 +415,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 104632616,
@@ -635,7 +635,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 107055029,
@@ -816,7 +816,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 109010892,
@@ -828,7 +828,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 109249719,
@@ -839,7 +839,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 109392939,
@@ -897,7 +897,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 109931872,
@@ -956,7 +956,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 110576983,
@@ -979,7 +979,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 111287353,
@@ -1061,7 +1061,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 112122273,
@@ -1214,7 +1214,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 114345352,
@@ -1297,7 +1297,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 115658903,
@@ -1394,7 +1394,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 116639907,
@@ -1418,7 +1418,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Base64 decoded by a script outside settings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 116909399,
@@ -1453,7 +1453,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 116940228,
@@ -1564,7 +1564,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 118571923,
@@ -1599,7 +1599,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 119077307,
@@ -1611,7 +1611,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 119227097,
@@ -1635,7 +1635,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "PHP function name stored as a value",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 119327510,
@@ -1905,7 +1905,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 122523219,
@@ -1992,7 +1992,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 122827052,
@@ -2004,7 +2004,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 123158468,
@@ -2200,7 +2200,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 126001707,
@@ -2212,7 +2212,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 126227019,
@@ -2248,7 +2248,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 126825425,
@@ -2271,7 +2271,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 127115300,
@@ -2374,7 +2374,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 127874857,
@@ -2386,7 +2386,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 128215292,
@@ -2410,7 +2410,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 128410737,
@@ -2550,7 +2550,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 129624353,
@@ -2573,7 +2573,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 129652804,
@@ -2585,7 +2585,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "PHP function name stored as a value",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 129700684,
@@ -2644,7 +2644,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 130197756,
@@ -2656,7 +2656,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 130268761,
@@ -2714,7 +2714,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 130651119,
@@ -2761,7 +2761,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 131170318,
@@ -2784,7 +2784,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 131304411,
@@ -2819,7 +2819,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 132076787,
@@ -2831,7 +2831,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 132283066,
@@ -2866,7 +2866,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 132481741,
@@ -2947,7 +2947,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 133727300,
@@ -3004,7 +3004,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 134051766,
@@ -3107,7 +3107,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 135473941,
@@ -3216,7 +3216,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 136860829,
@@ -3285,7 +3285,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 137352476,
@@ -3341,7 +3341,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 138027973,
@@ -3398,7 +3398,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 138347420,
@@ -3410,7 +3410,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 138506171,
@@ -3444,7 +3444,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Base64 decoded by a script outside settings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 138608209,
@@ -3456,7 +3456,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 138950099,
@@ -3468,7 +3468,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 139118792,
@@ -3504,7 +3504,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 139366030,
@@ -3551,7 +3551,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 139588494,
@@ -3669,7 +3669,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 140897321,
@@ -3693,7 +3693,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 141288013,
@@ -3705,7 +3705,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 141292200,
@@ -3774,7 +3774,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 142223364,
@@ -3845,7 +3845,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 143188844,
@@ -3892,7 +3892,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 143487418,
@@ -3928,7 +3928,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 143874545,
@@ -3952,7 +3952,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 144692369,
@@ -3998,7 +3998,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 144809286,
@@ -4146,7 +4146,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 146302975,
@@ -4249,7 +4249,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 146985427,
@@ -4423,7 +4423,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 149094544,
@@ -4435,7 +4435,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 149139450,
@@ -4482,7 +4482,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Base64 decoded by a script outside settings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 149992550,
@@ -4493,7 +4493,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 150003440,
@@ -4505,7 +4505,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 150088289,
@@ -4579,7 +4579,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 151465182,
@@ -4591,7 +4591,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 151749962,
@@ -4614,7 +4614,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 151986389,
@@ -4649,7 +4649,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 152419407,
@@ -4660,7 +4660,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 152495351,
@@ -4672,7 +4672,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 152628330,
@@ -4684,7 +4684,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 152634614,
@@ -4708,7 +4708,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 152836933,
@@ -4765,7 +4765,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 153147426,
@@ -4788,7 +4788,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 153258309,
@@ -4896,7 +4896,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script assembled from short hex-escaped strings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 153967877,
@@ -4977,7 +4977,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 155519228,
@@ -5000,7 +5000,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 155769748,
@@ -5012,7 +5012,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 155825466,
@@ -5035,7 +5035,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 156002728,
@@ -5128,7 +5128,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 157808493,
@@ -5174,7 +5174,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 159043717,
@@ -5269,7 +5269,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 159993263,
@@ -5293,7 +5293,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 160091295,
@@ -5305,7 +5305,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Base64 decoded by a script outside settings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 160212419,
@@ -5317,7 +5317,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 160223823,
@@ -5340,7 +5340,7 @@
   "pattern": "PHNjcmlw|xzY3Jp|8c2NyaXB0|YmFzZTY0X2RlY29k|Jhc2U2NF9kZWNvZGUo|iYXNlNjRfZGVjb2Rl|wlmcjNHP|pJ3Yzx|0BXayN2c8|k92YlR2X0YTZzFmY|oUGZvNWZk9FN2U2chJ|lR2bjVGZfRjNlNXYi",
   "severity": "failure",
   "description": "Base64-encoded script tag or base64_decode call, forwards or reversed",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 160669856,
@@ -5439,7 +5439,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 161906401,
@@ -5567,7 +5567,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 163381531,
@@ -5638,7 +5638,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 164135802,
@@ -5696,7 +5696,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 164933694,
@@ -5794,7 +5794,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 167208404,
@@ -5818,7 +5818,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 167418764,
@@ -5853,7 +5853,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 167570693,
@@ -5865,7 +5865,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 167746615,
@@ -5900,7 +5900,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 168110551,
@@ -6024,7 +6024,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 169343189,
@@ -6047,7 +6047,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 169608178,
@@ -6188,7 +6188,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 171740384,
@@ -6224,7 +6224,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 171812620,
@@ -6305,7 +6305,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 172994516,
@@ -6418,7 +6418,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 174157769,
@@ -6430,7 +6430,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 174188907,
@@ -6442,7 +6442,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 174218924,
@@ -6546,7 +6546,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 174922371,
@@ -6588,7 +6588,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 175288279,
@@ -6726,7 +6726,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 176408568,
@@ -6879,7 +6879,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 179394560,
@@ -6913,7 +6913,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Property name assembled from string pieces",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 179669176,
@@ -6960,7 +6960,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "WebSocket opened by stored code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 179951241,
@@ -6995,7 +6995,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 180515749,
@@ -7169,7 +7169,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "NDSW or NDSJ injector",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 183733743,
@@ -7238,7 +7238,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "PHP function name stored as a value",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 184202351,
@@ -7262,7 +7262,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 184288909,
@@ -7297,7 +7297,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Command copied to the clipboard",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 185174731,
@@ -7407,7 +7407,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 185806339,
@@ -7419,7 +7419,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 186222236,
@@ -7431,7 +7431,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Redirect to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 186276737,
@@ -7443,7 +7443,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 186294534,
@@ -7467,7 +7467,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 186309355,
@@ -7538,7 +7538,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 186872179,
@@ -7561,7 +7561,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 187208139,
@@ -7584,7 +7584,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 187313835,
@@ -7619,7 +7619,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 188058031,
@@ -7655,7 +7655,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Meta refresh to another site",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 188361360,
@@ -7715,7 +7715,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 188918602,
@@ -7739,7 +7739,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Function reached through constructor",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 189232207,
@@ -7753,7 +7753,7 @@
   },
   "severity": "failure",
   "description": "Site address holding markup",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 189292933,
@@ -7765,7 +7765,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Characters decoded with XOR",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 189375153,
@@ -7888,7 +7888,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Base64 decoded by a script outside settings",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 190594522,
@@ -7912,7 +7912,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 190792672,
@@ -7948,7 +7948,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Unicode-escaped ASCII letters",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 191155049,
@@ -7983,7 +7983,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 191211315,
@@ -8064,7 +8064,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Timer given a string of code",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 192193569,
@@ -8145,7 +8145,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 192564907,
@@ -8157,7 +8157,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 192686658,
@@ -8202,7 +8202,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 193138520,
@@ -8306,7 +8306,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through javascript-obfuscator",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 193938374,
@@ -8330,7 +8330,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "PHP function name stored as a value",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 194092865,
@@ -8376,7 +8376,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 194938039,
@@ -8388,7 +8388,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Frame or object loaded from a data: URI",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 195200692,
@@ -8410,7 +8410,7 @@
   "pattern": "^\\s*PD9waH|Haw9DP\\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u",
   "severity": "failure",
   "description": "Value that is base64 of PHP or of a JavaScript function",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 195492184,
@@ -8422,7 +8422,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Script reading payment card fields",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 195608491,
@@ -8490,7 +8490,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 196196260,
@@ -8525,7 +8525,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Remote module loaded by import()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 196545866,
@@ -8572,7 +8572,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code acting only on visitors from search engines",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 196833898,
@@ -8678,7 +8678,7 @@
   "flags": "i",
   "severity": "failure",
   "description": "Code run through new Function()",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 198396774,
@@ -8704,7 +8704,7 @@
   },
   "severity": "failure",
   "description": "Option named by 32 hex digits holding a base64-encoded serialized array",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 198607951,
@@ -8726,7 +8726,7 @@
   "pattern": "\\[\\s*\\d{5}(?:\\s*,\\s*\\d{5}){4}",
   "severity": "failure",
   "description": "Array of five or more 5-digit numbers",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 198730670,
@@ -9804,7 +9804,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Links in an element hidden by size or opacity",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 227124026,
@@ -10212,7 +10212,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Inline script in post content",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 236411710,
@@ -10284,7 +10284,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Links in an element hidden by size or opacity",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 238076349,
@@ -11268,7 +11268,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Hidden or off-screen link",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 261520483,
@@ -11400,7 +11400,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Inline script in post content",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 264092860,
@@ -11664,7 +11664,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Inline script in post content",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 272023998,
@@ -11820,7 +11820,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Hidden or off-screen link",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 275255416,
@@ -11832,7 +11832,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Links in an element hidden by size or opacity",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 275307447,
@@ -11964,7 +11964,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Hidden or off-screen link",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 278304970,
@@ -12432,7 +12432,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Hidden or off-screen link",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 289894823,
@@ -12552,7 +12552,7 @@
   "flags": "i",
   "severity": "warning",
   "description": "Links in an element hidden by size or opacity",
-  "source": "Wordfence CLI fork"
+  "source": "Pressfence CLI"
  },
  {
   "id": 293671629,

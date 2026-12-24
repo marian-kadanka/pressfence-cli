@@ -13,12 +13,12 @@ from .scanner import DEFAULT_RULES_FILE, DatabaseScanner
 
 # These tests need a MySQL 8 database in which they may create and drop
 # tables, named by the following environment variables. Without
-# WORDFENCE_TEST_DB_NAME they are skipped.
-DATABASE = os.environ.get('WORDFENCE_TEST_DB_NAME')
-HOST = os.environ.get('WORDFENCE_TEST_DB_HOST', 'localhost')
-PORT = int(os.environ.get('WORDFENCE_TEST_DB_PORT', '3306'))
-USER = os.environ.get('WORDFENCE_TEST_DB_USER', 'root')
-PASSWORD = os.environ.get('WORDFENCE_TEST_DB_PASSWORD')
+# PRESSFENCE_TEST_DB_NAME they are skipped.
+DATABASE = os.environ.get('PRESSFENCE_TEST_DB_NAME')
+HOST = os.environ.get('PRESSFENCE_TEST_DB_HOST', 'localhost')
+PORT = int(os.environ.get('PRESSFENCE_TEST_DB_PORT', '3306'))
+USER = os.environ.get('PRESSFENCE_TEST_DB_USER', 'root')
+PASSWORD = os.environ.get('PRESSFENCE_TEST_DB_PASSWORD')
 
 # The tables db-scan reads, with the columns it uses. The options table is
 # keyed as Index WP MySQL For Speed keys it: option_name is the primary key
@@ -87,7 +87,7 @@ def connect() -> pymysql.connections.Connection:
         )
 
 
-@unittest.skipUnless(DATABASE, 'WORDFENCE_TEST_DB_NAME is not set')
+@unittest.skipUnless(DATABASE, 'PRESSFENCE_TEST_DB_NAME is not set')
 class SiteTestCase(unittest.TestCase):
     """
     Runs its tests on a WordPress site of its own: the tables db-scan reads,

@@ -12,10 +12,6 @@ Pressfence CLI can be installed and run as any user, including `root`. When inst
 
 Pressfence CLI is a stand-alone, command-line, vulnerability and malware scanner written in Python. WP-CLI is a WordPress command-line utility for managing a WordPress installation written in PHP. They are 2 separate and distinct pieces of software and are unrelated.
 
-#### If I have Pressfence CLI, do I need the Wordfence plugin too?
-
-If you are a WordPress site owner who is looking for a security solution, the Wordfence plugin offers comprehensive protection and intrusion detection. Pressfence CLI can be used alongside the Wordfence plugin. 
-
 #### I got the error "Unable to locate content directory for site at /path/to/wordpress". What do I do?
 
 This is likely from a WordPress installation using a [custom `wp-content` directory](https://developer.wordpress.org/plugins/plugin-basics/determining-plugin-and-content-directories/#constants "Determining Plugin and Content Directories"). There are a number of things CLI will check to determine where plugin and theme files are stored:

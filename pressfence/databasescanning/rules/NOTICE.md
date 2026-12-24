@@ -11,7 +11,7 @@
 | Exploit Scanner by Automattic (WordPress plugin) | https://wordpress.org/plugins/exploit-scanner/, `exploit-scanner.php` | Distributed in the wordpress.org plugin directory, which requires a GPL-compatible licence; the plugin's files state none |
 | wp-malware-scanner by Kevin Marville | https://github.com/Kvnbbg/wp-malware-scanner, `src/Scanning/DefaultRules.php` | MIT with conditions, reproduced below |
 | Linux Malware Detect by R-fx Networks | https://github.com/rfxn/linux-malware-detect, signature pack https://cdn.rfxn.com/downloads/maldet-sigpack.tgz, `sigs/hex.dat` | GPLv2 |
-| Wordfence CLI fork | Written for this repository, in `own_patterns()` of `scripts/build-db-scan-rules.py` | GPLv3, as the rest of this repository |
+| Pressfence CLI | Written for this repository, in `own_patterns()` of `scripts/build-db-scan-rules.py` | GPLv3, as the rest of this repository |
 
 The hosts of analytics and consent scripts allowed by the IsHacked rules are listed in the build script itself.
 

@@ -134,7 +134,7 @@ class Pattern:
 def download(url: str) -> bytes:
     request = urllib.request.Request(
             url,
-            headers={'User-Agent': 'wordfence-cli db-scan rules builder'}
+            headers={'User-Agent': 'pressfence-cli db-scan rules builder'}
         )
     with urllib.request.urlopen(request, timeout=120) as response:
         return response.read()
@@ -424,13 +424,13 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
         ]
     return [
             Pattern(
-                'Wordfence CLI fork', 'Script assembled from short '
+                'Pressfence CLI', 'Script assembled from short '
                 'hex-escaped strings', FAILURE, 'regex',
                 r"""/(?:["'](?:\\x[0-9a-f]{2}){1,12}["']\s*[;+,)]"""
                 r"""[^"'\\]{0,40}){12}/i"""
             ),
             Pattern(
-                'Wordfence CLI fork', 'Code run through '
+                'Pressfence CLI', 'Code run through '
                 'javascript-obfuscator', FAILURE, 'regex',
                 r'/\b_0x[0-9a-f]{4,6}\b(?:[^_]{0,100}\b_0x[0-9a-f]{4,6}\b)'
                 r'{19}/i'
@@ -439,7 +439,7 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             # browser; only that tag is passed over, so a script beside it
             # still matches. Its slash is escaped in JSON page-builder data.
             Pattern(
-                'Wordfence CLI fork', 'Inline script in post content',
+                'Pressfence CLI', 'Inline script in post content',
                 WARNING, 'regex',
                 r'/<script\b(?![^>]*\bsrc\s*=)(?![^>]*\btype\s*=\s*\\?'
                 r'["\']?application\\?\/ld\+json)[^>]*>\s*[^<\s]/i',
@@ -447,7 +447,7 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             ),
             # SocGholish stores its script reversed, as strrev(base64(...)).
             Pattern(
-                'Wordfence CLI fork', 'Base64-encoded script tag or '
+                'Pressfence CLI', 'Base64-encoded script tag or '
                 'base64_decode call, forwards or reversed', FAILURE, 'bytes',
                 base64_fragments + [
                     fragment[::-1] for fragment in base64_fragments
@@ -455,21 +455,21 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             ),
             # base64 of a serialized array starts with YTo, from "a:".
             Pattern(
-                'Wordfence CLI fork', 'Option named by 32 hex digits holding '
+                'Pressfence CLI', 'Option named by 32 hex digits holding '
                 'a base64-encoded serialized array', FAILURE, 'regex',
                 r'/^YTo/', tables=['options'],
                 option_name=r'/^[0-9a-f]{32}$/i'
             ),
             # A whole value, or a string in a serialized array.
             Pattern(
-                'Wordfence CLI fork', 'PHP function name stored as a value',
+                'Pressfence CLI', 'PHP function name stored as a value',
                 FAILURE, 'regex',
                 r'/^\s*(?:' + '|'.join(functions) + r')\s*$|"(?:'
                 + '|'.join(functions) + r')";/i',
                 tables=['options', 'postmeta', 'usermeta', 'termmeta']
             ),
             Pattern(
-                'Wordfence CLI fork', 'Hidden or off-screen link', WARNING,
+                'Pressfence CLI', 'Hidden or off-screen link', WARNING,
                 'regex',
                 r'''/<a\b[^>]*\bstyle\s*=\s*\\?["'][^"'>]*(?:display\s*:'''
                 r'''\s*none|visibility\s*:\s*hidden|(?:left|top|text-indent)'''
@@ -479,98 +479,98 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 tables=CONTENT_TABLES
             ),
             Pattern(
-                'Wordfence CLI fork', 'NDSW or NDSJ injector', FAILURE,
+                'Pressfence CLI', 'NDSW or NDSJ injector', FAILURE,
                 'regex', r'/\bnds[jwx]\s*===\s*undefined/i'
             ),
             # String['from'+'Char'+'Code'], window['ev'+'al'].
             Pattern(
-                'Wordfence CLI fork', 'Property name assembled from string '
+                'Pressfence CLI', 'Property name assembled from string '
                 'pieces', FAILURE, 'regex',
                 r'''/\[\s*\\?["'][a-z]{1,10}\\?["']\s*\+\s*\\?["']'''
                 r'''[a-z]{1,10}\\?["']/i'''
             ),
             Pattern(
-                'Wordfence CLI fork', 'Characters decoded with XOR', FAILURE,
+                'Pressfence CLI', 'Characters decoded with XOR', FAILURE,
                 'regex',
                 r'/fromCharCode\s*\([^()]{0,40}\^|charCodeAt\s*\([^()]{0,30}\)'
                 r'\s*\^/i'
             ),
             Pattern(
-                'Wordfence CLI fork', 'Code run through new Function()',
+                'Pressfence CLI', 'Code run through new Function()',
                 FAILURE, 'regex', r'/\bnew\s+Function\s*\(/i'
             ),
             # base64 of "<?php" opening a value, or closing it reversed, and
             # of "(function" or "!function" anywhere; base64 is
             # case-sensitive.
             Pattern(
-                'Wordfence CLI fork', 'Value that is base64 of PHP or of a '
+                'Pressfence CLI', 'Value that is base64 of PHP or of a '
                 'JavaScript function', FAILURE, 'regex',
                 r'/^\s*PD9waH|Haw9DP\s*$|KGZ1bmN0aW9u|IWZ1bmN0aW9u/'
             ),
             Pattern(
-                'Wordfence CLI fork', 'Script loaded from a data: URI',
+                'Pressfence CLI', 'Script loaded from a data: URI',
                 FAILURE, 'regex',
                 r'''/<script\b[^>]*\bsrc\s*=\s*\\?["']?\s*data:/i'''
             ),
             # IsHacked's obfuscated-script rule looks for atob() in options
             # only.
             Pattern(
-                'Wordfence CLI fork', 'Base64 decoded by a script outside '
+                'Pressfence CLI', 'Base64 decoded by a script outside '
                 'settings', FAILURE, 'regex', r'/\batob\s*\((?!\s*\))/i',
                 tables=['posts', 'postmeta', 'comments', 'usermeta',
                         'termmeta', 'term_taxonomy']
             ),
             # Sign1 stores its domain as numbers XORed with a 5-digit key.
             Pattern(
-                'Wordfence CLI fork', 'Array of five or more 5-digit numbers',
+                'Pressfence CLI', 'Array of five or more 5-digit numbers',
                 FAILURE, 'regex', r'/\[\s*\d{5}(?:\s*,\s*\d{5}){4}/'
             ),
             # Fake captchas that have the visitor paste a command into the
             # Windows Run box or a terminal (ClickFix).
             Pattern(
-                'Wordfence CLI fork', 'Command copied to the clipboard',
+                'Pressfence CLI', 'Command copied to the clipboard',
                 FAILURE, 'regex',
                 r'''/clipboard\.writeText\s*\([^)]{0,300}(?:powershell|'''
                 r'''mshta|cmd(?:\.exe)?\s+\/c|\bcurl\s|\bwget\s|bash\s+-c|'''
                 r'''\biex\b|invoke-)/i'''
             ),
             Pattern(
-                'Wordfence CLI fork', 'Script reading payment card fields',
+                'Pressfence CLI', 'Script reading payment card fields',
                 FAILURE, 'regex',
                 r'''/<script\b[^>]*>[^<]{0,5000}?\b(?:cc[-_]?(?:num|number|'''
                 r'''cvv|cvc|exp)|card[-_]?(?:num|number)|cvv|cvc2?)\b/i'''
             ),
             Pattern(
-                'Wordfence CLI fork', 'WebSocket opened by stored code',
+                'Pressfence CLI', 'WebSocket opened by stored code',
                 FAILURE, 'regex', r'/\bnew\s+WebSocket\s*\(/i'
             ),
             # Six letters written as \u0064\u006f..., which no JSON encoder
             # produces for plain letters.
             Pattern(
-                'Wordfence CLI fork', 'Unicode-escaped ASCII letters',
+                'Pressfence CLI', 'Unicode-escaped ASCII letters',
                 FAILURE, 'regex',
                 r'/(?:\\?\\u00(?:[46][1-9a-f]|[57][0-9a])){6}/i'
             ),
             # []["filter"]["constructor"]("code") reaches Function.
             Pattern(
-                'Wordfence CLI fork', 'Function reached through constructor',
+                'Pressfence CLI', 'Function reached through constructor',
                 FAILURE, 'regex',
                 r'''/\[\s*\\?["']constructor\\?["']\s*\]\s*\(/i'''
             ),
             Pattern(
-                'Wordfence CLI fork', 'Remote module loaded by import()',
+                'Pressfence CLI', 'Remote module loaded by import()',
                 FAILURE, 'regex', r'''/\bimport\s*\(\s*''' + other_host.format(
                     hosts=host_alternatives(script_hosts)
                 ) + '/i'
             ),
             Pattern(
-                'Wordfence CLI fork', 'Frame or object loaded from a data: '
+                'Pressfence CLI', 'Frame or object loaded from a data: '
                 'URI', FAILURE, 'regex',
                 r'''/<(?:iframe|frame|embed|object)\b[^>]*\b(?:src|data)'''
                 r'''\s*=\s*\\?["']?\s*data:/i'''
             ),
             Pattern(
-                'Wordfence CLI fork', 'Meta refresh to another site', FAILURE,
+                'Pressfence CLI', 'Meta refresh to another site', FAILURE,
                 'regex',
                 r'''/<meta\b[^>]*http-equiv\s*=\s*\\?["']?refresh[^>]*'''
                 # The address is not quoted inside content="0;url=...".
@@ -580,26 +580,26 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             # Sign1 and other cloakers act only on visitors arriving from a
             # search engine or social network, which the site owner rarely is.
             Pattern(
-                'Wordfence CLI fork', 'Code acting only on visitors from '
+                'Pressfence CLI', 'Code acting only on visitors from '
                 'search engines', FAILURE, 'regex',
                 r'/document\.referrer[^;]{0,120}(?:google|bing|yahoo|yandex|'
                 r'facebook|instagram)\./i'
             ),
             Pattern(
-                'Wordfence CLI fork', 'Redirect to another site', FAILURE,
+                'Pressfence CLI', 'Redirect to another site', FAILURE,
                 'regex',
                 r'/\blocation(?:\.href)?\s*=\s*' + site_other_host
                 + r'|\blocation\.(?:replace|assign)\s*\(\s*' + site_other_host
                 + '/i'
             ),
             Pattern(
-                'Wordfence CLI fork', 'Timer given a string of code', FAILURE,
+                'Pressfence CLI', 'Timer given a string of code', FAILURE,
                 'regex',
                 r'''/\bset(?:Timeout|Interval)\s*\(\s*\\?["'][^"']{0,200}'''
                 r'''[;(=]/i'''
             ),
             Pattern(
-                'Wordfence CLI fork', 'Links in an element hidden by size or '
+                'Pressfence CLI', 'Links in an element hidden by size or '
                 'opacity', WARNING, 'regex',
                 r'''/\bstyle\s*=\s*\\?["'](?:[^"'>]*(?:font-size|opacity)'''
                 r'''\s*:\s*0(?![.\d])|(?=[^"'>]*overflow\s*:\s*hidden)'''
@@ -609,7 +609,7 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             ),
             # Balada Injector and others rewrite the site's own address.
             Pattern(
-                'Wordfence CLI fork', 'Site address holding markup', FAILURE,
+                'Pressfence CLI', 'Site address holding markup', FAILURE,
                 'regex', r'''/[<>"'\s]/''', tables=['options'],
                 option_name=r'/^(?:siteurl|home)$/'
             ),

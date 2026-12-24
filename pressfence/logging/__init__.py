@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from .formatting import ConfigurableFormatter
 
-DEFAULT_LOGGER_NAME = 'wordfence'
+DEFAULT_LOGGER_NAME = 'pressfence'
 VERBOSE = 15
 
 
