@@ -356,7 +356,7 @@ def generate_report_email_html(
     header.append(
             Tag('h1', {'class': 'logo'})
             .append(RawHtml(
-                '<span class="cli-green">Word</span>fence '
+                '<span class="cli-green">Press</span>fence '
                 '<span class="cli">CLI</span>'))
         )
     header.append(

@@ -8,6 +8,8 @@ from unittest import mock
 from . import cli  # noqa: F401
 from . import email
 from .email import EmailException, initialize_sender
+from .reporting import generate_report_email_html
+from ..util.html import Tag
 
 
 def smtp_config(password=None, password_env=None) -> SimpleNamespace:
@@ -69,3 +71,14 @@ class TestSmtpPassword(unittest.TestCase):
                             smtp_config(password_env='TEST_SMTP_PASSWORD')
                         )
         self.smtp.assert_not_called()
+
+
+class TestReportEmail(unittest.TestCase):
+
+    def test_names_pressfence(self):
+        """The report email's heading names Pressfence CLI, not Wordfence."""
+        html = generate_report_email_html(
+                Tag('p'), 'Vulnerability Scan Results', 'host'
+            ).to_html()
+        self.assertIn('Press</span>fence', html)
+        self.assertNotIn('wordfence', html.lower())
