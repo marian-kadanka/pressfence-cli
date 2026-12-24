@@ -7,7 +7,7 @@ from email.headerregistry import Address
 from ...intel.vulnerabilities import ScannableSoftware, Vulnerability, \
         Software, ProductionVulnerability
 from ...api.intelligence import VulnerabilityFeedVariant
-from ...util.terminal import Color, escape, RESET
+from ...util.terminal import Color
 from ...util.html import Tag
 from ...util.versioning import version_to_str
 from ..reporting import Report, ReportColumnEnum, ReportFormatEnum, \
@@ -85,19 +85,19 @@ class HumanReadableWriter(BaseHumanReadableWriter):
 
     def get_severity_color(self, severity: str) -> str:
         if severity == 'none' or severity == 'low':
-            return escape(color=Color.WHITE, bold=True)
+            return self._escape(color=Color.WHITE, bold=True)
         if severity == 'high' or severity == 'critical':
-            return escape(color=Color.RED, bold=True)
-        return escape(color=Color.YELLOW, bold=True)
+            return self._escape(color=Color.RED, bold=True)
+        return self._escape(color=Color.YELLOW, bold=True)
 
     def format_record(self, record) -> str:
         vuln = record.vulnerability
         sw = record.software
         sw_version = version_to_str(sw.version)
-        yellow = escape(color=Color.YELLOW)
+        yellow = self._escape(color=Color.YELLOW)
         link = vuln.get_wordfence_link()
-        blue = escape(color=Color.BLUE)
-        white = escape(color=Color.WHITE)
+        blue = self._escape(color=Color.BLUE)
+        white = self._escape(color=Color.WHITE)
         severity = None
         if isinstance(record.vulnerability, ProductionVulnerability):
             if record.vulnerability.cvss is not None:
@@ -109,7 +109,7 @@ class HumanReadableWriter(BaseHumanReadableWriter):
             severity_color = self.get_severity_color(severity)
             severity_message = f'{severity_color}{severity}{yellow} severity '
         if vuln.informational:
-            bold_white = escape(color=Color.WHITE, bold=True)
+            bold_white = self._escape(color=Color.WHITE, bold=True)
             info_message = f'{bold_white}informational{yellow} '
             if len(severity_message) == 0:
                 info_message = ' ' + info_message
@@ -118,13 +118,15 @@ class HumanReadableWriter(BaseHumanReadableWriter):
         return (
             f'{yellow}Found {severity_message}{info_message}vulnerability '
             f'{vuln.title} in {sw.slug}({sw_version})\n'
-            f'{white}Details: {blue}{link}{RESET}'
+            f'{white}Details: {blue}{link}{self._escape(Color.RESET)}'
             )
 
 
 REPORT_FORMAT_HUMAN = ReportFormat(
         'human',
-        lambda stream, columns: HumanReadableWriter(stream),
+        lambda stream, columns, colored: HumanReadableWriter(
+            stream, colored
+        ),
         allows_headers=False,
         allows_column_customization=False
     )

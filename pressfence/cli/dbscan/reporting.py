@@ -86,7 +86,9 @@ class HumanReadableWriter(BaseHumanReadableWriter):
 
 REPORT_FORMAT_HUMAN = ReportFormat(
         'human',
-        lambda stream, columns: HumanReadableWriter(stream),
+        lambda stream, columns, colored: HumanReadableWriter(
+            stream, colored
+        ),
         allows_headers=False,
         allows_column_customization=False
     )

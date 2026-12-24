@@ -17,6 +17,7 @@ from pressfence.util.io import resolve_path
 from pressfence.util.html import Document, Tag, Stylesheet, Style, RawHtml, \
         HtmlContent
 from pressfence.util.encoding import force_encoding
+from pressfence.util.terminal import Color, escape
 from .context import CliContext
 from .io import IoManager
 from .email import Mailer
@@ -155,6 +156,23 @@ class RowlessWriter(ReportWriter):
 
 class BaseHumanReadableWriter(RowlessWriter):
 
+    def __init__(self, target: IO, colored: bool):
+        """
+        @param target  Where the report is written.
+        @param colored Whether the report is written with ANSI color codes.
+        """
+        self.colored = colored
+        super().__init__(target)
+
+    def _escape(self, color: Color, bold: bool = False) -> str:
+        """
+        @param color The color to switch to.
+        @param bold  Whether the text that follows is bold.
+        @return The ANSI code for the color, or '' for a report written
+                without colors.
+        """
+        return escape(color, bold) if self.colored else ''
+
     def format_record(self, record) -> str:
         raise NotImplementedError()
 
@@ -168,7 +186,9 @@ class ReportFormat:
     def __init__(
                 self,
                 option: str,
-                initializer: Callable[[IO, List[ReportColumn]], ReportWriter],
+                initializer: Callable[
+                    [IO, List[ReportColumn], bool], ReportWriter
+                ],
                 allows_headers: bool = True,
                 allows_column_customization: bool = True
             ):
@@ -180,26 +200,27 @@ class ReportFormat:
     def initialize_writer(
                 self,
                 stream: IO,
-                columns: List[ReportColumn]
+                columns: List[ReportColumn],
+                colored: bool
             ) -> ReportWriter:
-        return self.initializer(stream, columns)
+        return self.initializer(stream, columns, colored)
 
 
 REPORT_FORMAT_CSV = ReportFormat(
         'csv',
-        lambda stream, columns: CsvReportWriter(stream)
+        lambda stream, columns, colored: CsvReportWriter(stream)
     )
 REPORT_FORMAT_TSV = ReportFormat(
         'tsv',
-        lambda stream, columns: TsvReportWriter(stream)
+        lambda stream, columns, colored: TsvReportWriter(stream)
     )
 REPORT_FORMAT_NULL_DELIMITED = ReportFormat(
         'null-delimited',
-        lambda stream, columns: SingleColumnWriter(stream, "\0")
+        lambda stream, columns, colored: SingleColumnWriter(stream, "\0")
     )
 REPORT_FORMAT_LINE_DELIMITED = ReportFormat(
         'line-delimited',
-        lambda stream, columns: SingleColumnWriter(stream, "\n")
+        lambda stream, columns, colored: SingleColumnWriter(stream, "\n")
     )
 
 
@@ -405,10 +426,22 @@ class Report:
         self.files = {}
         self.rows_written = 0
 
-    def add_target(self, stream: IO, filename: Optional[str] = None) -> None:
+    def add_target(
+                self,
+                stream: IO,
+                filename: Optional[str] = None,
+                colored: bool = False
+            ) -> None:
+        """
+        @param stream   Where the report is written.
+        @param filename The name of the file the stream writes, attached to
+                        the report email, or None for standard output.
+        @param colored  Whether the human output format writes ANSI color
+                        codes into the stream.
+        """
         if filename is not None:
             self.files[filename] = stream
-        writer = self.format.initialize_writer(stream, self.columns)
+        writer = self.format.initialize_writer(stream, self.columns, colored)
         if self.write_headers and not writer.allows_headers():
             log.warning(
                     'Headers are not supported when using the '
@@ -657,12 +690,20 @@ class ReportManager:
                 report: Report,
                 output_file: Optional[IO]
             ) -> None:
+        # Colors are written only to a terminal: a file, a pipe or an email
+        # would show the color codes as text.
+        colors = self.config.color is not False
         if self.io_manager.should_write_stdout():
-            report.add_target(self._get_stdout_target())
+            stdout = self._get_stdout_target()
+            report.add_target(
+                    stdout,
+                    colored=colors and stdout.isatty()
+                )
         if output_file is not None:
             report.add_target(
                     output_file,
-                    os.path.basename(self.config.output_path)
+                    os.path.basename(self.config.output_path),
+                    colored=colors and output_file.isatty()
                 )
 
     def _get_configured_columns(self) -> List[ReportColumn]:

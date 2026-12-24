@@ -287,13 +287,6 @@ class VulnScanSubcommand(Subcommand):
         if not io_manager.should_read_stdin() and \
                 not self._check_required_paths():
             self._raise_path_error()
-        if self.config.output_format == 'human' \
-                and not self.context.allows_color:
-            log.warning(
-                    'The human output format requires a terminal with color '
-                    'support to function properly. See --output-format for '
-                    'other options.'
-                )
         vulnerability_index = self._load_vulnerability_index(feed_variant)
         vulnerability_filter = self._initialize_filter(feed_variant)
         for invalid_id in vulnerability_filter.get_invalid_ids(
