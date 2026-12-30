@@ -133,30 +133,110 @@ TRUSTED_FRAME_PATHS = [
 # host. A colon followed by anything else would start a user name, as in
 # https://www.youtube.com:x@other.example/, which Firefox and WebKit load
 # from other.example. A tab or line break does not end the host either,
-# because browsers remove them from an address.
-HOST_END = r'''(?::\d+)?(?:[/"'\\ >?#]|$)'''
+# because browsers remove them from an address. A backtick closes an address
+# written as a JavaScript template string.
+HOST_END = r'''(?::\d+)?(?:[/"'`\\ >?#]|$)'''
+
+# A tag is read attribute by attribute, as a browser reads it, so that a name
+# inside another attribute's name or value, as in data-src="x" or
+# title="src=x", is not taken for the attribute itself. A quote may be
+# escaped, as in JSON page-builder data; the quote that closes a value is
+# matched without its backslash, so that each value matches in one way only.
+_NAME_CHAR = r'''[^\s/>="'\\]'''
+
+
+def _attribute(name_check: str, space: str = r'\s') -> str:
+    """
+    @param name_check A lookahead the attribute's name must pass, written
+                      with {end} where the name has to end.
+    @param space      What a space around the attribute's = is written as:
+                      [\\s] in a part of a rule that allow_comments() must
+                      leave as it is, as a CSS comment there is no space to
+                      a browser.
+    @return An attribute, its name whole and its value, if it has one, after
+            any space or slash.
+    """
+    end = f'(?!{_NAME_CHAR})'
+    return r'[\s/]*' + name_check.format(end=end) + _NAME_CHAR + '+' + end \
+        + '(?:' + space + '*=' + space + r'*(?:\\?"[^"]*"|\\?' + "'[^']*'|" \
+        + r'''[^\s>"'\\][^\s>]*(?![^\s>])))?'''
+
+
+def _first_attribute(name: str, value: str) -> str:
+    """
+    @param name  An attribute's name.
+    @param value What its value must be, quotes included.
+    @return A lookahead, read from just after a tag's name, that the tag's
+            first attribute of that name has that value: a browser uses the
+            first and ignores any later one.
+    """
+    return '(?=(?:' + _attribute('(?!' + name + '{end})', r'[\s]') \
+        + r')*[\s/]*' + name + f'(?!{_NAME_CHAR})' + r'[\s]*=[\s]*' + value \
+        + ')'
+
+
+def _quoted(content: str) -> str:
+    """
+    @param content A value without its quotes, as a regular expression in
+                   which {q} stands for the quote around it.
+    @return The value quoted with " or ', its quotes possibly escaped with a
+            backslash as in JSON.
+    """
+    return '(?:' + '|'.join(
+            r'\\?' + q + content.format(q=q) + r'\\?' + q
+            for q in ('"', "'")
+        ) + ')'
+
 
 # An embed as WordPress stores it when the provider is not one it trusts:
 # wp_filter_oembed_result() keeps only a few attributes of the provider's
 # iframe, sandboxes it and appends a secret to its src.
-WORDPRESS_EMBED = (
-        r'(?=[^>]*\bclass\s*=\s*\\?["\']wp-embedded-content\\?["\'])'
-        r'(?=[^>]*\bsandbox\s*=\s*\\?["\']allow-scripts\\?["\'])'
-        r'(?=[^>]*\bsecurity\s*=\s*\\?["\']restricted\\?["\'])'
-        r'(?=[^>]*\bsrc\s*=\s*\\?["\'][^"\'>]*#\?secret=)'
-        r'(?=[^>]*\bdata-secret\s*=)'
-    )
+WORDPRESS_EMBED = _first_attribute('class', _quoted('wp-embedded-content')) \
+    + _first_attribute('sandbox', _quoted('allow-scripts')) \
+    + _first_attribute('security', _quoted('restricted')) \
+    + _first_attribute('src', _quoted(r'[^{q}]*#\?secret=[^{q}]*')) \
+    + _first_attribute('data-secret', '')
 
 # db-scan replaces this with the scanned site's own hosts; the same string is
 # SITE_HOSTS_PLACEHOLDER in pressfence/databasescanning/scanner.py.
 SITE_HOSTS_PLACEHOLDER = '__SITE_HOSTS__'
 
-# A script tag with code of its own, as against one loading a file. Structured
-# data (type application/ld+json) is never run by a browser; only that tag is
-# passed over, so a script beside it still matches. Its slash is escaped in
-# JSON page-builder data.
-INLINE_SCRIPT = r'/<script\b(?![^>]*\bsrc\s*=)(?![^>]*\btype\s*=\s*\\?' \
-    r'["\']?application\\?\/ld\+json)[^>]*>\s*[^<\s]/i'
+# A script tag with code of its own, as against one loading a file. A browser
+# runs the code unless the tag has a src attribute or its first type
+# attribute is application/ld+json, structured data; the type's slash may be
+# escaped as in JSON. The code may open with <!--, which a browser reads as a
+# comment to the end of the line, not as markup.
+INLINE_SCRIPT = '/<script(?=[\\s/>])(?:' \
+    + _attribute('(?!(?:src|type){end})') + ')*(?:' \
+    + _attribute(r'''(?=type{end})(?!type\s*=\s*\\?["']?'''
+                 r'''application\\?/ld\+json)''') \
+    + '(?:' + _attribute('(?!src{end})') + ')*)?' \
+    + r'[\s/]*>\s*(?:[^<\s]|<!--)/i'
+
+
+def tagged_call(function: str) -> str:
+    r"""
+    JavaScript calls a function written right before a string in backticks,
+    without parentheses: setTimeout`code` calls setTimeout(['code']), which
+    runs the code as setTimeout('code') does. Markdown writes code in a text
+    between backticks, as `setTimeout` or `window.setTimeout`, which Jetpack
+    stores as it is in post_content_filtered; a call is therefore not taken
+    where a backtick stands before the function or the objects in front of
+    it, which code never has there.
+
+    @param function The function's name, objects in front of it included,
+                    as a regular expression, such as document\s*\.\s*write.
+    @return The call, with any objects written in front of the function, up
+            to the backtick that opens the string, which it does not take.
+            The spaces around those objects' dots are written [\s], which
+            allow_comments() leaves as it is: a // comment there would be
+            read to the end of a line after every word, which takes minutes
+            on a line of millions of characters. Where a comment stands by
+            such a dot, the call is still found from the function's name.
+    """
+    return r'(?<![\w$`])(?<![\w$]\.)(?:[\w$]+[\s]*\.[\s]*)*' + function \
+        + r'\s*(?=`)'
+
 
 # maldet signature families kept: injected scripts and web pages. PHP code
 # stored in any table is already a failure under IsHacked's rule.
@@ -174,370 +254,374 @@ MALDET_FAMILIES = ('js.', 'web.')
 # new rule needs an entry before the build writes it.
 RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         ('Deep Malware Cleaner', 'db_hidden_iframe'): (
-            'deep-malware-cleaner-hidden-iframe', 1, '7dc62bc3', False
+            'deep-malware-cleaner-hidden-iframe', 2, 'db0418ad', False
         ),
         ('Deep Malware Cleaner', 'db_js_eval_decoded'): (
-            'deep-malware-cleaner-eval-decoded', 1, '7a8231a4', False
+            'deep-malware-cleaner-eval-decoded', 2, 'd8208b5a', False
         ),
         ('Deep Malware Cleaner', 'db_script_obfuscated'): (
-            'deep-malware-cleaner-obfuscated-script', 1, '3e6a8166', False
+            'deep-malware-cleaner-obfuscated-script', 2, '4cf59e2a', False
         ),
         (
             'Exploit Scanner',
             'Decodes text using uuencoding. Could be used to hide '
             'malicious code.'
-        ): ('exploit-scanner-uudecode', 1, '5b1bb240', True),
+        ): ('exploit-scanner-uudecode', 2, '5b1bb240', True),
         (
             'Exploit Scanner',
             'Decodes/encodes text using ROT13. Could be used to hide '
             'malicious code.'
-        ): ('exploit-scanner-str-rot13', 1, '4fd87a67', True),
+        ): ('exploit-scanner-str-rot13', 2, '4fd87a67', True),
         ('Exploit Scanner', 'Possible database table deletion'): (
-            'exploit-scanner-drop-table', 1, '7e6ee40c', True
+            'exploit-scanner-drop-table', 2, '2254860b', True
         ),
         ('Exploit Scanner', 'Possible output of restricted variables'): (
-            'exploit-scanner-request-variable-output', 1, 'e4dfea74', True
+            'exploit-scanner-request-variable-output', 2, 'e4dfea74', True
         ),
         (
             'Exploit Scanner',
             'Tells a hacker what operating system your server is '
             'running'
-        ): ('exploit-scanner-uname', 1, '80f99140', True),
+        ): ('exploit-scanner-uname', 2, '80f99140', True),
         (
             'Exploit Scanner',
             'The e modifier in preg_replace can be used to execute '
             'malicious code'
-        ): ('exploit-scanner-preg-replace-e', 1, 'e10e185f', False),
+        ): ('exploit-scanner-preg-replace-e', 2, '0ef3daf7', False),
         (
             'Exploit Scanner',
             'This may be a script used by hackers to get control of '
             'your server'
-        ): ('exploit-scanner-shellbot', 1, '244f2699', False),
+        ): ('exploit-scanner-shellbot', 2, '244f2699', False),
         (
             'Exploit Scanner',
             'Used by malicious scripts to decode previously obscured '
             'data/programs'
-        ): ('exploit-scanner-base64-decode', 1, 'd8922f0d', True),
+        ): ('exploit-scanner-base64-decode', 2, '04e9b186', True),
         ('Guardian Gaze', 'Compressed Payload Execution'): (
-            'guardian-gaze-compressed-payload', 1, '0bedd851', False
+            'guardian-gaze-compressed-payload', 2, '4138860d', False
         ),
         ('Guardian Gaze', 'Hidden Iframe'): (
-            'guardian-gaze-hidden-iframe', 1, 'c846f4fd', False
+            'guardian-gaze-hidden-iframe', 2, '61000403', False
         ),
         ('Guardian Gaze', 'Inline Event XSS'): (
-            'guardian-gaze-inline-event-xss', 1, '0d631108', True
+            'guardian-gaze-inline-event-xss', 2, '4d34a661', True
         ),
         ('Guardian Gaze', 'JavaScript URI XSS'): (
-            'guardian-gaze-javascript-uri-xss', 1, '7dae128d', True
+            'guardian-gaze-javascript-uri-xss', 2, 'e6440d60', True
         ),
         ('Guardian Gaze', 'Obfuscated Character Payload'): (
-            'guardian-gaze-chr-payload', 1, '0b51cee2', False
+            'guardian-gaze-chr-payload', 2, 'b55bb50a', False
         ),
         ('Guardian Gaze', 'PHP Backdoor Injection'): (
-            'guardian-gaze-php-backdoor', 1, 'a13194d1', False
+            'guardian-gaze-php-backdoor', 2, 'be51c50c', False
         ),
         ('Guardian Gaze', 'SEO Spam'): (
-            'guardian-gaze-seo-spam', 1, '1532480a', True
+            'guardian-gaze-seo-spam', 2, '1532480a', True
         ),
         ('Guardian Gaze', 'Shell Command With User Input'): (
-            'guardian-gaze-shell-command-user-input', 1, '5c2c6d38', False
+            'guardian-gaze-shell-command-user-input', 2, '756cce5f', False
         ),
         ('Guardian Gaze', 'Suspicious Hex Encoding'): (
-            'guardian-gaze-hex-encoding', 1, '5d540206', True
+            'guardian-gaze-hex-encoding', 2, '5d540206', True
         ),
         (
             'IsHacked',
             'Iframe loaded from a domain that is not a trusted embed '
             'provider'
-        ): ('ishacked-untrusted-iframe', 2, 'bd37ec34', True),
+        ): ('ishacked-untrusted-iframe', 3, '668c2843', True),
         ('IsHacked', 'Inline script'): (
-            'ishacked-inline-script', 1, '84d3a6bc', True
+            'ishacked-inline-script', 2, 'abbd85a3', True
         ),
         ('IsHacked', 'Obfuscated script'): (
-            'ishacked-obfuscated-script', 1, '35019362', True
+            'ishacked-obfuscated-script', 2, 'ccf87173', True
         ),
         ('IsHacked', 'PHP or encoded code stored in the database'): (
-            'ishacked-php-or-encoded-code', 1, '1c7b0cae', True
+            'ishacked-php-or-encoded-code', 2, '5d25299d', True
         ),
         (
             'IsHacked',
             'Script loaded from a domain that is not a trusted embed,'
             ' analytics or consent provider'
-        ): ('ishacked-untrusted-script', 2, '5affaabf', True),
+        ): ('ishacked-untrusted-script', 3, '6f92d39c', True),
         ('Kvnbbg/wp-malware-scanner', 'dangerous_exec'): (
-            'kvnbbg-dangerous-exec', 1, '18f05304', True
+            'kvnbbg-dangerous-exec', 2, '5f9be8b8', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'document_write'): (
-            'kvnbbg-document-write', 1, '9a8c6e59', True
+            'kvnbbg-document-write', 2, '85e67480', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'eval_usage'): (
-            'kvnbbg-eval-usage', 1, 'ea6d1315', True
+            'kvnbbg-eval-usage', 2, 'de857da6', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'obfuscated_php_chain'): (
-            'kvnbbg-obfuscated-php-chain', 1, 'aa8fe98d', True
+            'kvnbbg-obfuscated-php-chain', 2, '01abfb54', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'remote_code_loader'): (
-            'kvnbbg-remote-code-loader', 1, 'a5d993df', True
+            'kvnbbg-remote-code-loader', 2, '54b443ba', True
         ),
         ('Linux Malware Detect', 'js.downloader.email-phishing.148'): (
-            'maldet-js-downloader-email-phishing-148', 1, 'e7ab8840', False
+            'maldet-js-downloader-email-phishing-148', 2, 'e7ab8840', False
         ),
         ('Linux Malware Detect', 'js.inject.doubletap.c2.152'): (
-            'maldet-js-inject-doubletap-c2-152', 1, '2d2addff', False
+            'maldet-js-inject-doubletap-c2-152', 2, '2d2addff', False
         ),
         ('Linux Malware Detect', 'js.inject.fakejquery02.153'): (
-            'maldet-js-inject-fakejquery02-153', 1, '32e162fd', False
+            'maldet-js-inject-fakejquery02-153', 2, '32e162fd', False
         ),
         ('Linux Malware Detect', 'js.inject.webrtcskim.c2ip.154'): (
-            'maldet-js-inject-webrtcskim-c2ip-154', 1, 'bdd28f09', False
+            'maldet-js-inject-webrtcskim-c2ip-154', 2, 'bdd28f09', False
         ),
         ('Linux Malware Detect', 'js.inject.webrtcskim.icepass.155'): (
-            'maldet-js-inject-webrtcskim-icepass-155', 1, '9135c61c', False
+            'maldet-js-inject-webrtcskim-icepass-155', 2, '9135c61c', False
         ),
         ('Linux Malware Detect', 'js.inject.webrtcskim.sdp.156'): (
-            'maldet-js-inject-webrtcskim-sdp-156', 1, '54e21822', False
+            'maldet-js-inject-webrtcskim-sdp-156', 2, '54e21822', False
         ),
         ('Linux Malware Detect', 'js.malware.generic.157'): (
-            'maldet-js-malware-generic-157', 1, 'b0a6d191', False
+            'maldet-js-malware-generic-157', 2, 'b0a6d191', False
         ),
         ('Linux Malware Detect', 'web.exploit.generic.1044'): (
-            'maldet-web-exploit-generic-1044', 1, 'ab75c0e8', False
+            'maldet-web-exploit-generic-1044', 2, 'ab75c0e8', False
         ),
         ('Linux Malware Detect', 'web.exploit.sqlinj.1047'): (
-            'maldet-web-exploit-sqlinj-1047', 1, '5b7d05fb', False
+            'maldet-web-exploit-sqlinj-1047', 2, '5b7d05fb', False
         ),
         ('Linux Malware Detect', 'web.exploit.sqlinj.1048'): (
-            'maldet-web-exploit-sqlinj-1048', 1, '4e339486', False
+            'maldet-web-exploit-sqlinj-1048', 2, '4e339486', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1049'): (
-            'maldet-web-generic-generic-1049', 1, 'f0d38dc2', False
+            'maldet-web-generic-generic-1049', 2, 'f0d38dc2', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1050'): (
-            'maldet-web-generic-generic-1050', 1, 'eb03ee9e', False
+            'maldet-web-generic-generic-1050', 2, 'eb03ee9e', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1051'): (
-            'maldet-web-generic-generic-1051', 1, '93df1324', False
+            'maldet-web-generic-generic-1051', 2, '93df1324', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1052'): (
-            'maldet-web-generic-generic-1052', 1, '56661c50', False
+            'maldet-web-generic-generic-1052', 2, '56661c50', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1053'): (
-            'maldet-web-generic-generic-1053', 1, 'dac20249', False
+            'maldet-web-generic-generic-1053', 2, 'dac20249', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1054'): (
-            'maldet-web-generic-generic-1054', 1, '8a264abe', False
+            'maldet-web-generic-generic-1054', 2, '8a264abe', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1055'): (
-            'maldet-web-generic-generic-1055', 1, '26b529dc', False
+            'maldet-web-generic-generic-1055', 2, '26b529dc', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1056'): (
-            'maldet-web-generic-generic-1056', 1, 'e561afe1', False
+            'maldet-web-generic-generic-1056', 2, 'e561afe1', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1057'): (
-            'maldet-web-generic-generic-1057', 1, 'f65ad469', False
+            'maldet-web-generic-generic-1057', 2, 'f65ad469', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1058'): (
-            'maldet-web-generic-generic-1058', 1, '61036c70', False
+            'maldet-web-generic-generic-1058', 2, '61036c70', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1059'): (
-            'maldet-web-generic-generic-1059', 1, '660fd8d4', False
+            'maldet-web-generic-generic-1059', 2, '660fd8d4', False
         ),
         ('Linux Malware Detect', 'web.generic.generic.1060'): (
-            'maldet-web-generic-generic-1060', 1, '56a61a1f', False
+            'maldet-web-generic-generic-1060', 2, '56a61a1f', False
         ),
         ('Linux Malware Detect', 'web.phishing.auction.1061'): (
-            'maldet-web-phishing-auction-1061', 1, '18744172', False
+            'maldet-web-phishing-auction-1061', 2, '18744172', False
         ),
         ('ScanForge Database Security', 'adult dating'): (
-            'scanforge-spam-adult-dating', 1, 'cc5ff7a5', True
+            'scanforge-spam-adult-dating', 2, 'cc5ff7a5', True
         ),
         ('ScanForge Database Security', 'adult videos'): (
-            'scanforge-spam-adult-videos', 1, '343b687d', True
+            'scanforge-spam-adult-videos', 2, '343b687d', True
         ),
         ('ScanForge Database Security', 'bet now'): (
-            'scanforge-spam-bet-now', 1, 'e353e53c', True
+            'scanforge-spam-bet-now', 2, 'e353e53c', True
         ),
         ('ScanForge Database Security', 'betting bonus'): (
-            'scanforge-spam-betting-bonus', 1, '0494fb8d', True
+            'scanforge-spam-betting-bonus', 2, '0494fb8d', True
         ),
         ('ScanForge Database Security', 'betting site'): (
-            'scanforge-spam-betting-site', 1, '80ea422a', True
+            'scanforge-spam-betting-site', 2, '80ea422a', True
         ),
         ('ScanForge Database Security', 'bitcoin casino'): (
-            'scanforge-spam-bitcoin-casino', 1, 'd230fb51', True
+            'scanforge-spam-bitcoin-casino', 2, 'd230fb51', True
         ),
         ('ScanForge Database Security', 'buy backlinks'): (
-            'scanforge-spam-buy-backlinks', 1, '79019595', True
+            'scanforge-spam-buy-backlinks', 2, '79019595', True
         ),
         ('ScanForge Database Security', 'buy bitcoin online'): (
-            'scanforge-spam-buy-bitcoin-online', 1, '87d26934', True
+            'scanforge-spam-buy-bitcoin-online', 2, '87d26934', True
         ),
         ('ScanForge Database Security', 'casino bonus'): (
-            'scanforge-spam-casino-bonus', 1, 'e6bf4066', True
+            'scanforge-spam-casino-bonus', 2, 'e6bf4066', True
         ),
         ('ScanForge Database Security', 'casino games'): (
-            'scanforge-spam-casino-games', 1, '74a5ba4f', True
+            'scanforge-spam-casino-games', 2, '74a5ba4f', True
         ),
         ('ScanForge Database Security', 'cheap backlinks'): (
-            'scanforge-spam-cheap-backlinks', 1, '3cd798f8', True
+            'scanforge-spam-cheap-backlinks', 2, '3cd798f8', True
         ),
         ('ScanForge Database Security', 'cheap seo services'): (
-            'scanforge-spam-cheap-seo-services', 1, 'ea7f27ef', True
+            'scanforge-spam-cheap-seo-services', 2, 'ea7f27ef', True
         ),
         ('ScanForge Database Security', 'claim bonus'): (
-            'scanforge-spam-claim-bonus', 1, 'd27fe2a5', True
+            'scanforge-spam-claim-bonus', 2, 'd27fe2a5', True
         ),
         ('ScanForge Database Security', 'crypto casino'): (
-            'scanforge-spam-crypto-casino', 1, 'c8b8ad12', True
+            'scanforge-spam-crypto-casino', 2, 'c8b8ad12', True
         ),
         ('ScanForge Database Security', 'crypto giveaway'): (
-            'scanforge-spam-crypto-giveaway', 1, 'e2a212a6', True
+            'scanforge-spam-crypto-giveaway', 2, 'e2a212a6', True
         ),
         ('ScanForge Database Security', 'free spins'): (
-            'scanforge-spam-free-spins', 1, '4fdf8f21', True
+            'scanforge-spam-free-spins', 2, '4fdf8f21', True
         ),
         ('ScanForge Database Security', 'gambling website'): (
-            'scanforge-spam-gambling-website', 1, '7cd37602', True
+            'scanforge-spam-gambling-website', 2, '7cd37602', True
         ),
         ('ScanForge Database Security', 'instant loan'): (
-            'scanforge-spam-instant-loan', 1, '59aefc3b', True
+            'scanforge-spam-instant-loan', 2, '59aefc3b', True
         ),
         ('ScanForge Database Security', 'live casino'): (
-            'scanforge-spam-live-casino', 1, '336b3d6b', True
+            'scanforge-spam-live-casino', 2, '336b3d6b', True
         ),
         ('ScanForge Database Security', 'loader_function'): (
-            'scanforge-loader-function', 1, 'cc73167d', False
+            'scanforge-loader-function', 2, '41e82405', False
         ),
         ('ScanForge Database Security', 'nulled_backdoor'): (
-            'scanforge-nulled-backdoor', 1, 'b8ed7b1e', False
+            'scanforge-nulled-backdoor', 2, 'b8ed7b1e', False
         ),
         ('ScanForge Database Security', 'online betting'): (
-            'scanforge-spam-online-betting', 1, '2d298729', True
+            'scanforge-spam-online-betting', 2, '2d298729', True
         ),
         ('ScanForge Database Security', 'online casino'): (
-            'scanforge-spam-online-casino', 1, '87beae1a', True
+            'scanforge-spam-online-casino', 2, '87beae1a', True
         ),
         ('ScanForge Database Security', 'payday loans'): (
-            'scanforge-spam-payday-loans', 1, '2cce769f', True
+            'scanforge-spam-payday-loans', 2, '2cce769f', True
         ),
         ('ScanForge Database Security', 'pharmacy online'): (
-            'scanforge-spam-pharmacy-online', 1, 'f1c6a291', True
+            'scanforge-spam-pharmacy-online', 2, 'f1c6a291', True
         ),
         ('ScanForge Database Security', 'poker online'): (
-            'scanforge-spam-poker-online', 1, 'be22948e', True
+            'scanforge-spam-poker-online', 2, 'be22948e', True
         ),
         ('ScanForge Database Security', 'porn videos'): (
-            'scanforge-spam-porn-videos', 1, 'b72bd685', True
+            'scanforge-spam-porn-videos', 2, 'b72bd685', True
         ),
         ('ScanForge Database Security', 'prescription drugs'): (
-            'scanforge-spam-prescription-drugs', 1, '0caae6a6', True
+            'scanforge-spam-prescription-drugs', 2, '0caae6a6', True
         ),
         ('ScanForge Database Security', 'quick loans online'): (
-            'scanforge-spam-quick-loans-online', 1, '805ef7bc', True
+            'scanforge-spam-quick-loans-online', 2, '805ef7bc', True
         ),
         ('ScanForge Database Security', 'sex dating'): (
-            'scanforge-spam-sex-dating', 1, 'a5c8889d', True
+            'scanforge-spam-sex-dating', 2, 'a5c8889d', True
         ),
         ('ScanForge Database Security', 'shell_c99'): (
-            'scanforge-shell-c99', 1, '4b6d82ea', False
+            'scanforge-shell-c99', 2, '4b6d82ea', False
         ),
         ('ScanForge Database Security', 'shell_filesman'): (
-            'scanforge-shell-filesman', 1, 'fd5ff21b', False
+            'scanforge-shell-filesman', 2, 'fd5ff21b', False
         ),
         ('ScanForge Database Security', 'shell_r57'): (
-            'scanforge-shell-r57', 1, 'db41eac1', False
+            'scanforge-shell-r57', 2, 'db41eac1', False
         ),
         ('ScanForge Database Security', 'sports betting'): (
-            'scanforge-spam-sports-betting', 1, 'd904906c', True
+            'scanforge-spam-sports-betting', 2, 'd904906c', True
         ),
         ('ScanForge Database Security', 'tracking_cookie'): (
-            'scanforge-tracking-cookie', 1, '73a31374', False
+            'scanforge-tracking-cookie', 2, '73a31374', False
         ),
         ('ScanForge Database Security', 'traffic_hijack'): (
-            'scanforge-traffic-hijack', 1, '03705de8', False
+            'scanforge-traffic-hijack', 2, '03705de8', False
         ),
         ('ScanForge Database Security', 'xxx videos'): (
-            'scanforge-spam-xxx-videos', 1, 'd0f8b92d', True
+            'scanforge-spam-xxx-videos', 2, 'd0f8b92d', True
         ),
         ('Pressfence CLI', 'Characters decoded with XOR'): (
-            'pressfence-xor-decoding', 1, '390b8cff', False
+            'pressfence-xor-decoding', 2, '960a3f6d', False
         ),
         (
             'Pressfence CLI',
             'Code acting only on visitors from search engines'
-        ): ('pressfence-search-engine-visitors-only', 1, '6bd7eeef', False),
+        ): ('pressfence-search-engine-visitors-only', 2, 'd5af2871', False),
         ('Pressfence CLI', 'Code run through javascript-obfuscator'): (
-            'pressfence-javascript-obfuscator', 1, 'b56eab56', False
+            'pressfence-javascript-obfuscator', 2, 'b56eab56', False
         ),
         ('Pressfence CLI', 'Code run through new Function()'): (
-            'pressfence-new-function', 1, 'baf19cb8', True
+            'pressfence-new-function', 2, '9334aa58', True
         ),
         ('Pressfence CLI', 'Command copied to the clipboard'): (
-            'pressfence-clipboard-command', 1, '14adbf33', False
+            'pressfence-clipboard-command', 2, '626cac82', False
         ),
         ('Pressfence CLI', 'Frame or object loaded from a data: URI'): (
-            'pressfence-data-uri-frame', 1, '092b7206', False
+            'pressfence-data-uri-frame', 2, '092b7206', False
         ),
         ('Pressfence CLI', 'Function reached through constructor'): (
-            'pressfence-constructor-call', 1, '2cfdd25e', False
+            'pressfence-constructor-call', 2, '3b122c26', False
         ),
         ('Pressfence CLI', 'Hidden or off-screen link'): (
-            'pressfence-hidden-link', 1, '663b674a', False
+            'pressfence-hidden-link', 2, '09e23cc5', False
         ),
         (
             'Pressfence CLI',
+            'Iframe styled with var() or a CSS math function such as calc()'
+        ): ('pressfence-iframe-css-function', 1, 'a1bc2993', True),
+        (
+            'Pressfence CLI',
             'Links in an element hidden by size or opacity'
-        ): ('pressfence-links-hidden-by-size', 1, 'c272daa9', False),
+        ): ('pressfence-links-hidden-by-size', 2, '4d7bbe7d', False),
         ('Pressfence CLI', 'Meta refresh to another site'): (
-            'pressfence-meta-refresh', 1, '07936434', False
+            'pressfence-meta-refresh', 2, 'cab48e82', False
         ),
         ('Pressfence CLI', 'NDSW or NDSJ injector'): (
-            'pressfence-ndsw-injector', 1, 'ee60a6a7', False
+            'pressfence-ndsw-injector', 2, 'c2e6eb65', False
         ),
         (
             'Pressfence CLI',
             'Option named by 32 hex digits holding a base64-encoded '
             'serialized array'
-        ): ('pressfence-hex-named-option', 1, '09daf481', False),
+        ): ('pressfence-hex-named-option', 2, '09daf481', False),
         ('Pressfence CLI', 'PHP function name stored as a value'): (
-            'pressfence-php-function-name', 1, '0e32963b', False
+            'pressfence-php-function-name', 2, '0e32963b', False
         ),
         ('Pressfence CLI', 'Property name assembled from string pieces'): (
-            'pressfence-assembled-property-name', 1, 'c709deb5', False
+            'pressfence-assembled-property-name', 2, '66eca029', False
         ),
         ('Pressfence CLI', 'Redirect to another site'): (
-            'pressfence-redirect', 1, '0536f01d', False
+            'pressfence-redirect', 2, '6d63d881', False
         ),
         ('Pressfence CLI', 'Remote module loaded by import()'): (
-            'pressfence-remote-import', 2, '35795f14', False
+            'pressfence-remote-import', 3, '86182038', False
         ),
         (
             'Pressfence CLI',
             'Script assembled from short hex-escaped strings'
-        ): ('pressfence-hex-escaped-script', 1, '44dd9196', False),
+        ): ('pressfence-hex-escaped-script', 2, 'dd6fd8de', False),
         (
             'Pressfence CLI',
             'Script element created by code and loaded from a domain '
             'that is not a trusted embed, analytics or consent '
             'provider'
-        ): ('pressfence-script-loader', 2, '9197e26e', False),
+        ): ('pressfence-script-loader', 3, '689cdcf1', False),
         ('Pressfence CLI', 'Script loaded from a data: URI'): (
-            'pressfence-data-uri-script', 1, '81d227d4', False
+            'pressfence-data-uri-script', 2, '81d227d4', False
         ),
         ('Pressfence CLI', 'Script reading payment card fields'): (
-            'pressfence-card-skimmer', 1, '3a83ec40', False
+            'pressfence-card-skimmer', 2, 'a982081f', False
         ),
         ('Pressfence CLI', 'Site address holding markup'): (
-            'pressfence-site-address-markup', 1, '513888ad', False
+            'pressfence-site-address-markup', 2, '513888ad', False
         ),
         ('Pressfence CLI', 'Timer given a string of code'): (
-            'pressfence-string-timer', 1, 'a8da12ad', False
+            'pressfence-string-timer', 2, '82864fda', False
         ),
         ('Pressfence CLI', 'Unicode-escaped ASCII letters'): (
-            'pressfence-unicode-escaped-letters', 1, '769485e9', False
+            'pressfence-unicode-escaped-letters', 2, '8a00ec01', False
         ),
         ('Pressfence CLI', 'WebSocket opened by stored code'): (
-            'pressfence-websocket', 1, '0d186cf6', True
+            'pressfence-websocket', 2, 'b8242cd3', True
         ),
     }
 
@@ -593,6 +677,10 @@ class Pattern:
         self.exceptions = exceptions or []
         self.option_name = option_name
         self.upstream = upstream if upstream is not None else name
+        # The regex before allow_comments() changed it, which drop_covered()
+        # builds sample texts from: the comments' alternatives would use up
+        # SAMPLE_LIMIT before the pattern's own alternatives are reached.
+        self.uncommented: Optional[str] = None
 
 
 def download(url: str) -> bytes:
@@ -634,6 +722,23 @@ def strip_php_comments(code: str) -> str:
 def block(code: str, start: str, end: str = ');') -> str:
     position = code.index(start)
     return code[position:code.index(end, position)]
+
+
+def rewrite(value: str, published: str, own: str, source: str) -> str:
+    """
+    Replaces a collection's pattern with this tool's version of it, which
+    also matches the spellings browsers and PHP read the same way.
+
+    @param value     The pattern as the collection now publishes it.
+    @param published The pattern own was written from.
+    @param own       This tool's version.
+    @param source    The collection, named in the error.
+    @return own; the build stops when the collection has changed the
+            pattern since own was written from it.
+    """
+    if value != published:
+        raise RuntimeError(f'{source} changed its pattern {published}')
+    return own
 
 
 def require(patterns: List[Pattern], source: str) -> List[Pattern]:
@@ -697,10 +802,52 @@ def deep_malware_cleaner() -> List[Pattern]:
             # embed iframes counts as a zero width.
             value = value.replace('|width', r'|\bwidth') \
                 .replace('|height', r'|\bheight')
+        if name == 'db_script_obfuscated':
+            # A browser reads <!-- at the start of script code as a comment
+            # to the end of the line, and allows spaces around a dot. Every
+            # function but eval is also called by a string in backticks, as
+            # tagged_call() explains; eval given that string's array returns
+            # it without running anything.
+            value = rewrite(
+                    value,
+                    r'/<script\b[^>]*>\s*(?:eval|String\.fromCharCode|'
+                    r'unescape|atob)\s*\(/i',
+                    r'/<script\b[^>]*>\s*(?:<!--[^\n]*\n\s*)?(?:(?:eval|'
+                    r'String\s*\.\s*fromCharCode|unescape|atob)\s*\(|(?:'
+                    r'String\s*\.\s*fromCharCode|unescape|atob)\s*`)/i',
+                    'Deep Malware Cleaner'
+                )
+        if name == 'db_js_eval_decoded':
+            # The decoding function called by a string in backticks too.
+            value = rewrite(
+                    value,
+                    r'/\beval\s*\(\s*(?:atob|unescape|decodeURIComponent)'
+                    r'\s*\(/i',
+                    r'/\beval\s*\(\s*(?:atob|unescape|decodeURIComponent)'
+                    r'\s*(?:\(|`)/i',
+                    'Deep Malware Cleaner'
+                )
         patterns.append(Pattern(
                 'Deep Malware Cleaner', name, FAILURE, 'regex', value
             ))
     return require(patterns, 'Deep Malware Cleaner')
+
+
+# The event handlers a browser runs with no action of the visitor's, given
+# markup that sets the event off, each seen running in Chromium, Firefox or
+# WebKit.
+RUN_BY_THEMSELVES = '|'.join([
+        'onerror', 'onload', 'onloadstart', 'onloadedmetadata', 'onloadeddata',
+        'oncanplay', 'oncanplaythrough', 'ondurationchange', 'onprogress',
+        'onsuspend', 'onplay', 'onplaying', 'ontimeupdate', 'onended',
+        'ontoggle', 'onfocus', 'onfocusin', 'onanimationstart',
+        'onanimationend', 'onanimationiteration', 'onwebkitanimationstart',
+        'onwebkitanimationend', 'onwebkitanimationiteration',
+        'ontransitionrun', 'ontransitionstart', 'ontransitionend',
+        'onwebkittransitionend', 'onpageshow',
+        'oncontentvisibilityautostatechange', 'onselectionchange', 'onbegin',
+        'onend', 'onrepeat'
+    ])
 
 
 def guardian_gaze() -> List[Pattern]:
@@ -729,26 +876,75 @@ def guardian_gaze() -> List[Pattern]:
                 severity = WARNING
             value = php_string(literal)
             if php_string(name) == 'JavaScript URI XSS':
-                # javascript:void(0), javascript:void(0); and javascript:;
-                # are links that do nothing and leave the work to an onclick
-                # handler.
-                value = value.replace(
-                        'javascript:/',
-                        r'javascript:(?!\s*(?:void\s*\(\s*0\s*\)\s*;?|;)'
-                        r'\s*[\'"])/'
+                # An unquoted address is reported too, and one quoted with
+                # \" in JSON. javascript:void(0), javascript:void(0); and
+                # javascript:; are links that do nothing and leave the work
+                # to an onclick handler, when they are the whole value: up to
+                # the value's own closing quote, or the end of an unquoted
+                # one, with nothing but spaces after them. Those spaces are
+                # written [\s], which allow_comments() leaves as it is: a
+                # browser decodes %0a in the address to a line break, which
+                # ends a // comment that the stored text runs to its end.
+                nothing = r'(?:void[\s]*[(][\s]*0[\s]*[)][\s]*;?|;)[\s]*'
+                value = rewrite(
+                        value,
+                        r'''/(?:href|src)\s*=\s*['"]\s*javascript:/i''',
+                        r'/(?:href|src)\s*=\s*(?:\\?"\s*javascript:(?!'
+                        + nothing + r'\\?")|\\?' + "'" + r'\s*javascript:(?!'
+                        + nothing + r'\\?' + "')|javascript:(?!" + nothing
+                        + r'(?:[\s>]|$)))/i',
+                        'Guardian Gaze'
                     )
             if php_string(name) == 'Inline Event XSS':
-                # A handler that is all of one of the documented ways of
-                # loading a stylesheet late: this.onload=null;this.rel=
-                # 'stylesheet' on a preload link, or this.media='all' on a
-                # print-media one.
-                value = value.replace(
-                        r'''=\s*['"][^'"]{3,}''',
-                        r'''=\s*['"](?!(?:this\.onload\s*=\s*null\s*;\s*)?'''
-                        r'''this\.(?:rel\s*=\s*\\?['"]stylesheet\\?['"]|'''
-                        r'''media\s*=\s*\\?['"][a-z, ]+\\?['"])\s*;?\s*'''
-                        r'''['"])[^'"]{3,}''',
-                        1
+                # Every handler of RUN_BY_THEMSELVES, not only onerror and
+                # onload, found by reading the tag's attributes as a browser
+                # does: after a slash, as in <svg/onload=...>, or right after
+                # another attribute's closing quote, and with a quoted value
+                # running to its own closing quote, whatever quotes the code
+                # holds, or unquoted. A handler whose whole value is one of
+                # the documented ways of loading a stylesheet late is not
+                # reported: this.onload=null;this.rel='stylesheet' on a
+                # preload link, or this.media='all' on a print-media one.
+                handler = '(?:' + RUN_BY_THEMSELVES + ')'
+                late_stylesheet = (
+                        r'(?:this\.onload\s*=\s*null\s*;\s*)?this\.(?:rel\s*='
+                        r'\s*\\?{inner}stylesheet\\?{inner}|media\s*=\s*'
+                        r'\\?{inner}[a-z, ]+\\?{inner})\s*;?\s*\\?{outer}'
+                    )
+                value = rewrite(
+                        value,
+                        r'''/<[^>]+\s+(?:onerror|onload)\s*=\s*['"][^'"]{3,}'''
+                        r'''['"][^>]*>/i''',
+                        r'/<[a-z][^\s\/>]*(?:'
+                        + _attribute('(?!' + handler + '{end})') + r')*[\s\/]*'
+                        + handler + f'(?!{_NAME_CHAR})' + r'\s*=\s*(?:\\?"(?!'
+                        + late_stylesheet.format(inner="'", outer='"')
+                        + r')[^"]{3,}"|\\?' + "'(?!"
+                        + late_stylesheet.format(inner='"', outer="'")
+                        + r""")[^']{3,}'|[^\s>"'\\][^\s>]{2,})/i""",
+                        'Guardian Gaze'
+                    )
+            if php_string(name) == 'Hidden Iframe':
+                # A zero size needs no unit in CSS, and any unit gives zero:
+                # width:0, width:0em, its number written in any way CSS
+                # reads one, with a sign, a leading dot or an exponent:
+                # +0px, .0px, 0e0px. In px, any size up to 1px: 1px, 0.5px,
+                # 1e0px, 5e-1px. min-width:0, line-height:0 and the like
+                # hide nothing.
+                size = r'(?:[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?' \
+                    r'(?:[a-z]{1,4}|%)?|\+?(?:(?:0*\.\d+|1(?:\.0*)?)' \
+                    r'(?:e[+-]?0+)?|(?:\d?\.\d+|\d)e-0*[1-9]\d*)px)(?![\w.%])'
+                value = rewrite(
+                        value,
+                        r'''/<iframe[^>]*(?:display\s*:\s*none|'''
+                        r'''visibility\s*:\s*hidden|width\s*:\s*[01]px|'''
+                        r'''height\s*:\s*[01]px)/i''',
+                        r'''/<iframe[^>]*(?:display\s*:\s*none|'''
+                        r'''visibility\s*:\s*hidden|(?<![\w-])(?:max-)?'''
+                        r'''width\s*:\s*''' + size
+                        + r'''|(?<![\w-])(?:max-)?height\s*:\s*''' + size
+                        + ')/i',
+                        'Guardian Gaze'
                     )
             patterns.append(Pattern(
                     'Guardian Gaze', php_string(name), severity, 'regex',
@@ -806,8 +1002,9 @@ def exploit_scanner() -> List[Pattern]:
                 r'(?:\$GLOBALS|\$_SERVER|\$_GET|\$_REQUEST|\$_POST)/i'
         if description == 'Possible database table deletion':
             # As published, "drop" may be any later text in any case, such
-            # as class="dropdown" after a $wpdb-> call.
-            value = r'/(?:\$wpdb->|mysql_)[^;]{0,300}?\bDROP\s+TABLE\b/i'
+            # as class="dropdown" after a $wpdb-> call. PHP allows a space
+            # before ->.
+            value = r'/(?:\$wpdb\s*->|mysql_)[^;]{0,300}?\bDROP\s+TABLE\b/i'
         severity = FAILURE if level == 'severe' else WARNING
         if value in (
                     '/uname -a/i', 'eval(',
@@ -842,6 +1039,40 @@ def kvnbbg() -> List[Pattern]:
         if name == 'dangerous_exec':
             # system( is mostly English text, e.g. "source system(s)".
             value = value.replace('|system|', '|')
+        if name == 'document_write':
+            # JavaScript allows spaces around a dot, and calls the function
+            # with a string in backticks too.
+            value = rewrite(
+                    value, r'/\bdocument\.write\s*\(/i',
+                    r'/\bdocument\s*\.\s*write\s*\(|'
+                    + tagged_call(r'document\s*\.\s*write') + '/i',
+                    'Kvnbbg/wp-malware-scanner'
+                )
+        exceptions = [
+                php_string(exception) for exception
+                in re.findall(SINGLE_QUOTED, exceptions)
+            ]
+        if name == 'remote_code_loader':
+            # A download from WordPress's own update server is passed over
+            # where its address starts, by a check of the address's host: an
+            # exception matched against the whole text would also pass over
+            # https://api.wordpress.org.other.example/ or an address holding
+            # api.wordpress.org in its query.
+            if exceptions != [r'/api\.wordpress\.org/i']:
+                raise RuntimeError(
+                        'Kvnbbg/wp-malware-scanner changed the exceptions of '
+                        'remote_code_loader'
+                    )
+            exceptions = []
+            value = rewrite(
+                    value,
+                    r'''/\b(?:file_get_contents|curl_exec|wp_remote_get)\s*'''
+                    r'''\(\s*['"]https?:\/\/[^'"]+['"]\s*\)/i''',
+                    r'''/\b(?:file_get_contents|curl_exec|wp_remote_get)\s*'''
+                    r'''\(\s*['"]https?:\/\/(?!api\.wordpress\.org(?::\d+)?'''
+                    r'''[\/'"?#])[^'"]+['"]\s*\)/i''',
+                    'Kvnbbg/wp-malware-scanner'
+                )
         severity = WARNING if level in ('Low', 'Medium') else FAILURE
         if name in (
                     'eval_usage', 'base64_decode', 'obfuscated_php_chain',
@@ -852,10 +1083,7 @@ def kvnbbg() -> List[Pattern]:
         patterns.append(Pattern(
                 'Kvnbbg/wp-malware-scanner', php_string(description),
                 severity, 'regex', value,
-                exceptions=[
-                    php_string(exception) for exception
-                    in re.findall(SINGLE_QUOTED, exceptions)
-                ],
+                exceptions=exceptions,
                 upstream=name
             ))
     return require(patterns, 'Kvnbbg/wp-malware-scanner')
@@ -894,10 +1122,16 @@ def ishacked() -> Tuple[List[Pattern], List[str]]:
     script_hosts = [host for host in script_hosts
                     if host not in UNTRUSTED_HOSTS]
     # eval( on its own is left to Exploit Scanner's rule, a warning.
-    obfuscated = php_string(settings_checks[1])
-    if obfuscated.count(r'|eval\s*\(') != 1:
-        raise RuntimeError('IsHacked changed its obfuscated-script pattern')
-    obfuscated = obfuscated.replace(r'|eval\s*\(', '')
+    # JavaScript allows spaces around a dot, and calls atob with a string in
+    # backticks too.
+    obfuscated = rewrite(
+            php_string(settings_checks[1]),
+            r'/String\.fromCharCode|document\.write\s*\(\s*(?:unescape|atob)'
+            r'|\batob\s*\(|eval\s*\(/i',
+            r'/String\s*\.\s*fromCharCode|document\s*\.\s*write\s*\(\s*'
+            r'(?:unescape|atob)|\batob\s*\(|' + tagged_call('atob') + '/i',
+            'IsHacked'
+        )
     frame_hosts = [host for host in frame_hosts
                    if host not in UNTRUSTED_HOSTS
                    and host not in UNTRUSTED_FRAME_HOSTS]
@@ -952,11 +1186,48 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
 
     @param script_hosts Hosts whose scripts the IsHacked rules allow.
     """
-    # A quoted absolute address on a host other than the ones named, such
-    # as "https://other.example/" or, in JSON, \"https:\/\/other.example\/\".
-    other_host = r'''\\?["'](?:https?:)?\\?/\\?/(?!(?:{hosts})''' \
-        + HOST_END + ')'
-    site_other_host = other_host.format(hosts=SITE_HOSTS_PLACEHOLDER)
+    # An absolute address on a host other than the ones named, such as
+    # https://other.example/ or, in JSON, https:\/\/other.example\/.
+    other_address = r'''(?:https?:)?\\?/\\?/(?!(?:{hosts})''' + HOST_END + ')'
+    # An address in a JavaScript string, written as the code spells what a
+    # browser reads as the address: before loading it, the browser removes
+    # spaces and control characters at its start, and tabs and line breaks
+    # anywhere, which the code may write as escapes such as \t, or end a line
+    # inside the string with a backslash; it reads a backslash, written \\,
+    # as a slash, and any run of slashes after http: or https:, or of two or
+    # more at the start, as the // before the host.
+    js_removed = r'(?:[\t\n\r]|\\[tnr]|\\\r?\n)*'
+    js_lead = r'(?:[\x00-\x20]|\\[tnrvfb0]|\\\r?\n)*'
+    js_slash = r'(?:(?:\\?/|\\\\)' + js_removed + ')'
+    js_scheme = js_removed.join('http') + js_removed + '(?:s' + js_removed \
+        + ')?:' + js_removed
+    # Up to the host: http: or https: with any run of slashes, or none if a
+    # host follows at once, or a run of two or more slashes.
+    js_to_host = r'''\\?["'`]''' + js_lead + '(?:' + js_scheme + '(?:' \
+        + js_slash + r'''+|(?=[\w%\[.-]))|''' + js_slash + '{2,})(?!' \
+        + js_removed + js_slash + ')'
+    # The text of a scheme, such as javascript: or data:, with the characters
+    # a browser removes allowed between its letters.
+    js_any_scheme = '[a-z](?:' + js_removed + r'[a-z0-9+.\-])*' + js_removed \
+        + ':'
+
+    def other_host(hosts: str) -> str:
+        """
+        @param hosts Alternatives of the hosts allowed, as a regular
+                     expression.
+        @return An absolute address in a JavaScript string, quoted with ",
+                ' or `, on any other host.
+        """
+        return js_to_host + '(?!' + js_removed + '(?:' + hosts + ')' \
+            + HOST_END + ')'
+
+    site_other_host = other_host(SITE_HOSTS_PLACEHOLDER)
+    # A position far off the screen: 100 or more of any length unit.
+    off_screen = r'''(?:left|top|text-indent)\s*:\s*-\d{3,}(?:px|r?em|''' \
+        r'''pt|pc|cm|mm|in|v(?:w|h|min|max)|ch|ex)'''
+    # Zero, written as 0, 0.0 or .0, with a sign or an exponent, with or
+    # without a unit.
+    zero = r'(?:[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?)(?![.\d])'
     # PHP functions that malware reads back from an option to call them;
     # names that are also English words, such as system and exec, are left
     # out, as settings and image keywords store those as plain words.
@@ -971,8 +1242,8 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             Pattern(
                 'Pressfence CLI', 'Script assembled from short '
                 'hex-escaped strings', FAILURE, 'regex',
-                r"""/(?:["'](?:\\x[0-9a-f]{2}){1,12}["']\s*[;+,)]"""
-                r"""[^"'\\]{0,40}){12}/i"""
+                r"""/(?:["'`](?:\\x[0-9a-f]{2}){1,12}["'`]\s*[;+,)]"""
+                r"""[^"'`\\]{0,40}){12}/i"""
             ),
             Pattern(
                 'Pressfence CLI', 'Code run through '
@@ -993,14 +1264,27 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'/^\s*(?:' + '|'.join(functions) + r')\s*$|"(?:'
                 + '|'.join(functions) + r')";/i'
             ),
+            # A size these functions compute can be 0, as calc(100% - 100%)
+            # is, and so can var() with a custom property set in the same
+            # style, as --a:0px;width:var(--a), which no regular expression
+            # can tell from a visible size. sign() and the functions giving
+            # a number, such as sin(), make no size on their own.
+            Pattern(
+                'Pressfence CLI',
+                'Iframe styled with var() or a CSS math function such as '
+                'calc()', WARNING, 'regex',
+                r'''/<iframe\b[^>]*\bstyle\s*=\s*\\?["'][^"'>]*(?<![\w-])'''
+                r'''(?:-webkit-|-moz-)?(?:calc|min|max|clamp|round|mod|rem|'''
+                r'''abs|hypot|var)\(/i'''
+            ),
             Pattern(
                 'Pressfence CLI', 'Hidden or off-screen link', WARNING,
                 'regex',
                 r'''/<a\b[^>]*\bstyle\s*=\s*\\?["'][^"'>]*(?:display\s*:'''
-                r'''\s*none|visibility\s*:\s*hidden|(?:left|top|text-indent)'''
-                r'''\s*:\s*-\d{3,}px)|\bstyle\s*=\s*\\?["'][^"'>]*'''
-                r'''(?:left|top|text-indent)\s*:\s*-\d{3,}px[^>]*>\s*'''
-                r'''(?:<[^>]+>\s*){0,3}<a\b/i'''
+                r'''\s*none|visibility\s*:\s*hidden|''' + off_screen
+                + r''')|\bstyle\s*=\s*\\?["'][^"'>]*(?:display\s*:\s*none|'''
+                r'''visibility\s*:\s*hidden|''' + off_screen
+                + r''')[^>]*>\s*(?:<[^>]+>\s*){0,3}<a\b/i'''
             ),
             Pattern(
                 'Pressfence CLI', 'NDSW or NDSJ injector', FAILURE,
@@ -1010,18 +1294,20 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             Pattern(
                 'Pressfence CLI', 'Property name assembled from string '
                 'pieces', FAILURE, 'regex',
-                r'''/\[\s*\\?["'][a-z]{1,10}\\?["']\s*\+\s*\\?["']'''
-                r'''[a-z]{1,10}\\?["']/i'''
+                r'''/\[\s*\\?["'`][a-z]{1,10}\\?["'`]\s*\+\s*\\?["'`]'''
+                r'''[a-z]{1,10}\\?["'`]/i'''
             ),
             Pattern(
                 'Pressfence CLI', 'Characters decoded with XOR', FAILURE,
                 'regex',
-                r'/fromCharCode\s*\([^()]{0,40}\^|charCodeAt\s*\([^()]{0,30}\)'
-                r'\s*\^/i'
+                r'/(?:fromCharCode\s*\(|' + tagged_call('fromCharCode')
+                + r')[^()]{0,40}\^|charCodeAt\s*\([^()]{0,30}\)\s*\^|'
+                + tagged_call('charCodeAt') + r'`[^`]{0,30}`\s*\^/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Code run through new Function()',
-                WARNING, 'regex', r'/\bnew\s+Function\s*\(/i'
+                WARNING, 'regex',
+                r'/\bnew\s+Function\s*\(|' + tagged_call('Function') + '/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Script loaded from a data: URI',
@@ -1033,15 +1319,19 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             Pattern(
                 'Pressfence CLI', 'Command copied to the clipboard',
                 FAILURE, 'regex',
-                r'''/clipboard\.writeText\s*\([^)]{0,300}(?:powershell|'''
+                r'''/(?:clipboard\s*\.\s*writeText\s*\(|'''
+                + tagged_call(r'clipboard\s*\.\s*writeText')
+                + r''')[^)]{0,300}(?:'''
+                r'''powershell|'''
                 r'''mshta|cmd(?:\.exe)?\s+\/c|\bcurl\s|\bwget\s|bash\s+-c|'''
                 r'''\biex\b|invoke-)/i'''
             ),
             Pattern(
                 'Pressfence CLI', 'Script reading payment card fields',
                 FAILURE, 'regex',
-                r'''/<script\b[^>]*>[^<]{0,5000}?\b(?:cc[-_]?(?:num|number|'''
-                r'''cvv|cvc|exp)|card[-_]?(?:num|number)|cvv|cvc2?)\b/i'''
+                r'''/<script\b[^>]*>(?:(?!<\/script)[\s\S]){0,5000}?\b(?:'''
+                r'''cc[-_]?(?:num|number|cvv|cvc|exp)|card[-_]?(?:num|'''
+                r'''number)|cvv|cvc2?)\b/i'''
             ),
             Pattern(
                 'Pressfence CLI', 'WebSocket opened by stored code',
@@ -1052,24 +1342,26 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             Pattern(
                 'Pressfence CLI', 'Unicode-escaped ASCII letters',
                 FAILURE, 'regex',
-                r'/(?:\\?\\u00(?:[46][1-9a-f]|[57][0-9a])){6}/i'
+                r'/(?:\\?\\u00(?:[46][1-9a-f]|[57][0-9a])|\\?\\u\{0*(?:'
+                r'[46][1-9a-f]|[57][0-9a])\}){6}/i'
             ),
             # []["filter"]["constructor"]("code") reaches Function.
             Pattern(
                 'Pressfence CLI', 'Function reached through constructor',
                 FAILURE, 'regex',
-                r'''/\[\s*\\?["']constructor\\?["']\s*\]\s*\(/i'''
+                r'''/\[\s*\\?["'`]constructor\\?["'`]\s*\]\s*\(|'''
+                r'''(?<!`)\[\s*\\?["'`]constructor\\?["'`]\s*\]\s*`/i'''
             ),
             Pattern(
                 'Pressfence CLI', 'Remote module loaded by import()',
-                WARNING, 'regex', r'''/\bimport\s*\(\s*''' + other_host.format(
-                    hosts=host_alternatives(script_hosts)
-                ) + '/i'
+                WARNING, 'regex', r'''/\bimport\s*\(\s*'''
+                + other_host(host_alternatives(script_hosts)) + '/i'
             ),
             # A loader such as var s = document.createElement('script');
             # s.src = '…' holds no <script tag for IsHacked's rule to match.
             # Any src is reported but a quoted address on a trusted host or a
-            # quoted relative one: an address assembled from pieces, such as
+            # quoted relative one, which starts with neither a scheme nor two
+            # slashes: an address assembled from pieces, such as
             # Google Analytics' ('https:' == document.location.protocol ?
             # 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js',
             # could name any host.
@@ -1077,12 +1369,13 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 'Pressfence CLI', 'Script element created by code and '
                 'loaded from a domain that is not a trusted embed, analytics '
                 'or consent provider', WARNING, 'regex',
-                r'''/\bcreateElement\s*\(\s*\\?["']script\\?["']\s*\)'''
-                r'''.{0,300}?(?:\.src\s*=(?!=)\s*|\bsetAttribute\s*\(\s*'''
-                r'''\\?["']src\\?["']\s*,\s*)(?!\\?["'](?:(?:https?:)?'''
-                r'''\\?/\\?/(?:''' + host_alternatives(script_hosts)
-                + ')' + HOST_END + r'''|(?![a-z][a-z0-9+.\-]*:|\\?/\\?/)'''
-                r'''[^"'\s]))/is'''
+                r'''/\bcreateElement\s*\(\s*\\?["'`]script\\?["'`]\s*\)'''
+                r'''.{0,300}?(?:\.\s*src\s*=(?!=)\s*|\bsetAttribute\s*\('''
+                r'''\s*\\?["'`]src\\?["'`]\s*,\s*)(?!''' + js_to_host
+                + js_removed + '(?:' + host_alternatives(script_hosts) + ')'
+                + HOST_END + r'''|\\?["'`]''' + js_lead + '(?!'
+                + js_any_scheme + '|' + js_slash + js_slash
+                + r''')[^"'`\s\\])/is'''
             ),
             Pattern(
                 'Pressfence CLI', 'Frame or object loaded from a data: '
@@ -1093,38 +1386,50 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             Pattern(
                 'Pressfence CLI', 'Meta refresh to another site', WARNING,
                 'regex',
-                r'''/<meta\b[^>]*http-equiv\s*=\s*\\?["']?refresh[^>]*'''
-                # The address is not quoted inside content="0;url=...".
-                r'''url\s*=\s*\\?["']?\s*'''
-                + site_other_host[len(r'''\\?["']'''):] + '/i'
+                # http-equiv before or after content; a browser reads the
+                # content as a number of seconds, a ; or a , and the address,
+                # which url= may precede and quotes may surround.
+                r'''/<meta\b(?=[^>]*http-equiv\s*=\s*\\?["']?refresh)[^>]*'''
+                r'''\bcontent\s*=\s*\\?["']?\s*[\d.]*\s*[;,]?\s*'''
+                r'''(?:url\s*=\s*)?\\?["']?\s*'''
+                + other_address.format(hosts=SITE_HOSTS_PLACEHOLDER) + '/i'
             ),
             # Sign1 and other cloakers act only on visitors arriving from a
             # search engine or social network, which the site owner rarely is.
             Pattern(
                 'Pressfence CLI', 'Code acting only on visitors from '
                 'search engines', FAILURE, 'regex',
-                r'/document\.referrer[^;]{0,120}(?:google|bing|yahoo|yandex|'
+                r'/document\s*\.\s*referrer[^;]{0,120}(?:google|bing|yahoo|'
+                r'yandex|'
                 r'facebook|instagram)\./i'
             ),
             Pattern(
                 'Pressfence CLI', 'Redirect to another site', WARNING,
                 'regex',
-                r'/\blocation(?:\.href)?\s*=\s*' + site_other_host
-                + r'|\blocation\.(?:replace|assign)\s*\(\s*' + site_other_host
+                r'/\blocation(?:\s*\.\s*href)?\s*=\s*' + site_other_host
+                + r'|\blocation\s*\.\s*(?:replace|assign)\s*\(\s*'
+                + site_other_host + '|'
+                + tagged_call(r'location\s*\.\s*(?:replace|assign)')
+                + site_other_host
                 + '/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Timer given a string of code', FAILURE,
                 'regex',
-                r'''/\bset(?:Timeout|Interval)\s*\(\s*\\?["'][^"']{0,200}'''
-                r'''[;(=]/i'''
+                r'''/(?:\bset(?:Timeout|Interval)\s*\(\s*\\?["'`]|'''
+                + tagged_call('set(?:Timeout|Interval)')
+                + r'''`)[^"'`]{0,200}[;(=]/i'''
             ),
             Pattern(
                 'Pressfence CLI', 'Links in an element hidden by size or '
                 'opacity', WARNING, 'regex',
                 r'''/\bstyle\s*=\s*\\?["'](?:[^"'>]*(?:font-size|opacity)'''
-                r'''\s*:\s*0(?![.\d])|(?=[^"'>]*overflow\s*:\s*hidden)'''
-                r'''[^"'>]*\b(?:max-)?height\s*:\s*0(?![.\d]))[^>]*>\s*'''
+                r'''\s*:\s*''' + zero + r'''|(?=[^"'>]*overflow(?:-y)?\s*:'''
+                r'''\s*(?:hidden|clip))[^"'>]*(?<![\w-])(?:max-)?height\s*:'''
+                r'''\s*''' + zero + r'''|(?=[^"'>]*overflow(?:-x)?\s*:\s*'''
+                r'''(?:hidden|clip))[^"'>]*(?<![\w-])(?:max-)?width\s*:'''
+                r'''\s*''' + zero
+                + r''')[^>]*>\s*'''
                 r'''(?:<[^>]+>\s*){0,3}<a\b/i'''
             ),
             # Balada Injector and others rewrite the site's own address.
@@ -1184,18 +1489,144 @@ def exclude_empty_calls(pattern: Pattern) -> None:
 
 def exclude_wordpress_embeds(pattern: Pattern) -> None:
     """
-    Stops an iframe rule from matching WordPress's own embeds of other posts.
+    Stops an iframe rule from matching WordPress's own embeds of other posts,
+    which WordPress hides until their page has loaded. The rule for iframes
+    from untrusted hosts is left as it is: anyone can give an iframe of any
+    host the embed's attributes, and WordPress's wp-embed.js then shows it
+    and, after a click in it, sends the whole page to that host; an embed of
+    the site's own post is on one of the hosts that rule trusts.
 
     @param pattern Changed in place when its regular expression starts an
                    iframe tag.
     """
-    if pattern.kind == 'regex' and '<iframe' in pattern.value:
+    entry = RULE_REGISTRY.get((pattern.source, pattern.upstream))
+    if pattern.kind == 'regex' and '<iframe' in pattern.value \
+            and not (entry and entry[0] == 'ishacked-untrusted-iframe'):
         pattern.value = re.sub(
                 r'<iframe(?:\\b)?',
                 lambda match: r'<iframe\b(?!' + WORDPRESS_EMBED + ')',
                 pattern.value,
                 count=1
             )
+
+
+# A /* */ comment, written so that its end is found without backtracking.
+BLOCK_COMMENT = r'\/\*[^*]*\*+(?:[^\/*][^*]*\*+)*\/'
+
+# The comments each language allows wherever it allows a space between two
+# pieces of code. A line comment has to run to the end of its line, so that a
+# rule cannot match the start of a line comment and then text inside it.
+COMMENTS = {
+        'css': [BLOCK_COMMENT],
+        # JavaScript also ends a line at U+2028 and U+2029, reads <!-- and
+        # --> as starting a line comment, and takes U+FEFF as a space.
+        'js': [
+            BLOCK_COMMENT,
+            r'(?:\/\/|<!--|-->)[^\n\r\u2028\u2029]*(?![^\n\r\u2028\u2029])',
+            r'\ufeff'
+        ],
+        # #[ starts an attribute, not a comment.
+        'php': [BLOCK_COMMENT, r'(?:\/\/|#(?!\[))[^\n\r]*(?![^\n\r])'],
+        # MySQL runs the code in /*! */; -- starts a comment only before a
+        # space.
+        'sql': [
+            r'\/\*(?!!)[^*]*\*+(?:[^\/*][^*]*\*+)*\/',
+            r'(?:--(?=\s)|#)[^\n\r]*(?![^\n\r])'
+        ],
+    }
+
+# The languages of the code each rule reads, by rule ID.
+CODE_LANGUAGES = {
+        'deep-malware-cleaner-eval-decoded': ('js',),
+        'guardian-gaze-javascript-uri-xss': ('js',),
+        'deep-malware-cleaner-obfuscated-script': ('js',),
+        'ishacked-obfuscated-script': ('js',),
+        'kvnbbg-document-write': ('js',),
+        'pressfence-assembled-property-name': ('js',),
+        'pressfence-clipboard-command': ('js',),
+        'pressfence-constructor-call': ('js',),
+        'pressfence-hex-escaped-script': ('js',),
+        'pressfence-ndsw-injector': ('js',),
+        'pressfence-new-function': ('js',),
+        'pressfence-redirect': ('js',),
+        'pressfence-remote-import': ('js',),
+        'pressfence-script-loader': ('js',),
+        'pressfence-search-engine-visitors-only': ('js',),
+        'pressfence-string-timer': ('js',),
+        'pressfence-websocket': ('js',),
+        'pressfence-xor-decoding': ('js',),
+        'scanforge-loader-function': ('js',),
+        'kvnbbg-eval-usage': ('js', 'php'),
+        'exploit-scanner-base64-decode': ('php',),
+        'exploit-scanner-drop-table': ('php', 'sql'),
+        'exploit-scanner-preg-replace-e': ('php',),
+        'guardian-gaze-chr-payload': ('php',),
+        'guardian-gaze-compressed-payload': ('php',),
+        'guardian-gaze-php-backdoor': ('php',),
+        'guardian-gaze-shell-command-user-input': ('php',),
+        'ishacked-php-or-encoded-code': ('php',),
+        'kvnbbg-dangerous-exec': ('php',),
+        'kvnbbg-obfuscated-php-chain': ('php',),
+        'kvnbbg-remote-code-loader': ('php',),
+        'deep-malware-cleaner-hidden-iframe': ('css',),
+        'guardian-gaze-hidden-iframe': ('css',),
+        'pressfence-hidden-link': ('css',),
+        'pressfence-links-hidden-by-size': ('css',),
+    }
+
+
+def allow_comments(pattern: Pattern) -> None:
+    r"""
+    Lets a rule reading code take a comment wherever it takes a space: \s
+    outside a character class becomes a space or any comment of the rule's
+    languages (CODE_LANGUAGES), so eval/**/( and eval// followed by a line
+    break and ( match \beval\s*\( as eval ( does. A name followed at once
+    by ( takes spaces and comments before the ( as well.
+
+    @param pattern Changed in place when its rule reads code.
+    """
+    entry = RULE_REGISTRY.get((pattern.source, pattern.upstream))
+    languages = CODE_LANGUAGES.get(entry[0]) if entry else None
+    if pattern.kind != 'regex' or not languages:
+        return
+    alternatives = []
+    for language in languages:
+        for comment in COMMENTS[language]:
+            # In a rule that reads SQL, /*! */ is code, not a comment.
+            if comment not in alternatives and not (
+                        comment == BLOCK_COMMENT and 'sql' in languages
+                    ):
+                alternatives.append(comment)
+    gap = r'(?:\s|' + '|'.join(alternatives) + ')'
+    value = pattern.value
+    pieces = []
+    position = 0
+    in_class = False
+    while position < len(value):
+        character = value[position]
+        if character == '\\':
+            pair = value[position:position + 2]
+            if pair == r'\(' and not in_class and pieces \
+                    and re.fullmatch(r'\w', pieces[-1]):
+                # A name called right before its (, as in systemLoad(.
+                pieces.append(gap + '*')
+            pieces.append(gap if pair == r'\s' and not in_class else pair)
+            position += 2
+            continue
+        pieces.append(character)
+        position += 1
+        if in_class:
+            in_class = character != ']'
+        elif character == '[':
+            in_class = True
+            # A ] right after [ or [^ is a character of the class.
+            for opening in ('^', ']'):
+                if value[position:position + 1] == opening:
+                    pieces.append(opening)
+                    position += 1
+    if ''.join(pieces) != value:
+        pattern.uncommented = value
+        pattern.value = ''.join(pieces)
 
 
 def without_atomic_groups(body: str) -> str:
@@ -1345,7 +1776,7 @@ def rules(patterns: List[Pattern]) -> Iterator[Dict]:
         keys.add(registry_key)
         match = rule_match(pattern)
         severity = pattern.severity.lower()
-        yield {
+        rule = {
                 'id': registry_key,
                 **match,
                 'severity': severity,
@@ -1355,6 +1786,9 @@ def rules(patterns: List[Pattern]) -> Iterator[Dict]:
                     json.dumps([match, severity], sort_keys=True).encode()
                 )
             }
+        if pattern.uncommented is not None:
+            rule['sample_pattern'] = php_regex(pattern.uncommented)['pattern']
+        yield rule
 
 
 def assign_ids(
@@ -1412,7 +1846,7 @@ def assign_ids(
                 'general': general,
                 **{
                     key: value for key, value in rule.items()
-                    if key not in ('id', 'fingerprint')
+                    if key not in ('id', 'fingerprint', 'sample_pattern')
                 }
             })
     identifiers = [rule['id'] for rule in built]
@@ -1578,7 +2012,8 @@ def sample_texts(rule: Dict) -> List[str]:
         for flag in rule.get('flags', ''):
             flags |= REGEX_FLAGS[flag]
         texts = regex_texts(regex_parser.parse(
-                rule['pattern'].replace(SITE_HOSTS_PLACEHOLDER, SAMPLE_HOSTS),
+                rule.get('sample_pattern', rule['pattern'])
+                .replace(SITE_HOSTS_PLACEHOLDER, SAMPLE_HOSTS),
                 flags
             ), {})
     return [text for text in texts if rule_matches(rule, text)]
@@ -1648,6 +2083,7 @@ def main() -> int:
     for pattern in patterns:
         exclude_empty_calls(pattern)
         exclude_wordpress_embeds(pattern)
+        allow_comments(pattern)
     rule_set, dropped = drop_covered(list(rules(patterns)))
     rule_set = assign_ids(rule_set, RULE_REGISTRY)
     for rule, cover in sorted(dropped, key=lambda pair: pair[0]['id']):

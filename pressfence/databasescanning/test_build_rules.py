@@ -4,6 +4,7 @@ import re
 import sys
 import unittest
 from typing import List
+from unittest import mock
 
 # scripts/build-db-scan-rules.py is a script rather than a module of the
 # package, so it is loaded from its path; loading it downloads nothing.
@@ -286,6 +287,17 @@ class TestRules(unittest.TestCase):
                 build.assign_ids(list(build.rules([changed])), registry)
             self.assertIn('Changed: test-pattern', str(stopped.exception))
 
+    def test_rewritten_pattern_changed_upstream_stops_the_build(self):
+        """
+        A collection's pattern this tool rewrites is replaced while the
+        collection publishes it as it was; once the collection changes it,
+        the build stops.
+        """
+        self.assertEqual(build.rewrite('/a/i', '/a/i', '/b/i', 'Test'), '/b/i')
+        with self.assertRaises(RuntimeError) as stopped:
+            build.rewrite('/a+/i', '/a/i', '/b/i', 'Test')
+        self.assertIn('Test changed its pattern /a/i', str(stopped.exception))
+
     def test_two_rules_with_one_id_stop_the_build(self):
         """Two registry entries giving one ID stop the build."""
         built = list(build.rules([
@@ -379,6 +391,101 @@ class TestAtomicGroups(unittest.TestCase):
         self.assertIsNone(
                 re.search(regex['pattern'], "preg_replace('/a/i', $b, $c)")
             )
+
+
+class TestAllowComments(unittest.TestCase):
+
+    def commented(self, value: str, languages: tuple) -> build.Pattern:
+        """
+        @param value     A PHP preg pattern.
+        @param languages The languages of the code the rule reads.
+        @return The pattern, after allow_comments(), for a rule reading
+                code in those languages.
+        """
+        made = pattern('regex', value)
+        with mock.patch.dict(build.RULE_REGISTRY, {
+                    ('Test', 'Test pattern'): ('test-pattern', 1, '', False)
+                }), mock.patch.dict(build.CODE_LANGUAGES, {
+                    'test-pattern': languages
+                }):
+            build.allow_comments(made)
+        return made
+
+    def test_javascript_comments_where_spaces_go(self):
+        """
+        A JavaScript rule takes a /* */ comment, a // or <!-- or --> comment
+        running to the end of its line, and U+FEFF wherever it takes a
+        space; not a line comment the match would end inside.
+        """
+        made = self.commented(r'/\beval\s*\(/i', ('js',))
+        for text in ('eval/**/(', 'eval/* a */ (', 'eval//a\n(',
+                     'eval<!--a\n(', 'eval\n-->a\n(', 'eval\ufeff(',
+                     'eval//a\u2028('):
+            with self.subTest(text=text):
+                self.assertTrue(matches(made.value, text))
+        for text in ('eval // a (', 'eval /* a (', 'eval#a\n('):
+            with self.subTest(text=text):
+                self.assertFalse(matches(made.value, text))
+        self.assertEqual(made.uncommented, r'/\beval\s*\(/i')
+
+    def test_php_sql_and_css_comments(self):
+        """
+        PHP takes # comments but not #[, which starts an attribute; a rule
+        reading SQL does not take /*! */, which MySQL runs, and takes -- only
+        before a space; CSS takes only /* */.
+        """
+        php = self.commented(r'/\bexec\s*\(/i', ('php',))
+        self.assertTrue(matches(php.value, 'exec # a\n('))
+        self.assertFalse(matches(php.value, 'exec #[a]\n('))
+        sql = self.commented(r'/DROP\s+TABLE/i', ('php', 'sql'))
+        self.assertTrue(matches(sql.value, 'DROP/**/TABLE'))
+        self.assertTrue(matches(sql.value, 'DROP -- a\nTABLE'))
+        self.assertFalse(matches(sql.value, 'DROP/*!a*/TABLE'))
+        self.assertFalse(matches(sql.value, 'DROP--a\nTABLE'))
+        css = self.commented(r'/display\s*:\s*none/i', ('css',))
+        self.assertTrue(matches(css.value, 'display:/**/none'))
+        self.assertFalse(matches(css.value, 'display://a\nnone'))
+
+    def test_name_called_takes_comments_before_its_parenthesis(self):
+        """A name followed at once by ( takes a comment before the (."""
+        made = self.commented(r'/systemLoad\(/i', ('js',))
+        self.assertTrue(matches(made.value, 'systemLoad /**/ (a)'))
+
+    def test_classes_and_escaped_backslashes_are_left_alone(self):
+        r"""
+        \s inside a character class, and an escaped backslash followed by
+        s, are kept as they are.
+        """
+        made = self.commented(r'/a[\s\]]b\\s/', ('js',))
+        self.assertEqual(made.value, r'/a[\s\]]b\\s/')
+        self.assertIsNone(made.uncommented)
+
+    def test_rules_reading_no_code_are_left_alone(self):
+        """A rule CODE_LANGUAGES does not list keeps its pattern."""
+        made = pattern('regex', r'/a\s+b/')
+        build.allow_comments(made)
+        self.assertEqual(made.value, r'/a\s+b/')
+
+    def test_samples_built_from_the_pattern_without_comments(self):
+        """
+        A rule is left out as covered only on texts built from its pattern
+        before comments were allowed: the comments' alternatives would
+        otherwise use up the sample texts before <?= is reached.
+        """
+        backdoor = self.commented(
+                r'/<\?(?:php|=)\s*(?:eval|assert|base64_decode|shell_exec|'
+                r'system|exec|passthru|gzinflate|gzdecode|'
+                r'preg_replace\s*\(.*\/e)/i', ('php',)
+            )
+        backdoor.severity = build.FAILURE
+        built = list(build.rules([
+                backdoor,
+                build.Pattern('Test', 'Wider', build.FAILURE, 'regex',
+                              r'/<\?php/i')
+            ]))
+        kept, dropped = build.drop_covered(built)
+        self.assertEqual(dropped, [])
+        self.assertEqual(len(kept), 2)
 
 
 class TestDropCovered(unittest.TestCase):

@@ -209,13 +209,13 @@ class TestDefaultRules(SiteTestCase):
                 'nytimes.com/svc/oembed/html/?url=https%3A%2F%2Fwww.nytimes.'
                 'com%2F2020%2Fa.html#?secret=CCckuYTyTQ" data-secret='
                 '"CCckuYTyTQ" scrolling="no" frameborder="0"></iframe>'
-            )}, False
+            )}, True
         ),
         'WordPress embed hidden until it loads': (
             'posts', {'post_content': (
                 '<iframe class="wp-embedded-content" sandbox="allow-scripts" '
                 'security="restricted" style="position: absolute; '
-                'visibility: hidden;" src="https://blog.example.org/a-post/'
+                'visibility: hidden;" src="https://www.example.test/a-post/'
                 'embed/#?secret=Ab12Cd34Ef" data-secret="Ab12Cd34Ef" '
                 'width="600" height="338"></iframe>'
             )}, False
@@ -224,7 +224,7 @@ class TestDefaultRules(SiteTestCase):
             'posts', {'post_content': (
                 '<iframe class="wp-embedded-content" sandbox="allow-scripts" '
                 'security="restricted" style="position: absolute; clip: '
-                'rect(1px, 1px, 1px, 1px);" src="https://shop.example.org/'
+                'rect(1px, 1px, 1px, 1px);" src="https://www.example.test/'
                 '?embed=true#?secret=yt18HliSAE" data-secret="yt18HliSAE" '
                 'width="500" height="282"></iframe>'
             )}, False
@@ -337,7 +337,7 @@ class TestDefaultRules(SiteTestCase):
                     '[{"settings":{"editor":"<iframe class=\\"wp-embedded-'
                     'content\\" sandbox=\\"allow-scripts\\" security=\\"'
                     'restricted\\" style=\\"position: absolute; visibility: '
-                    'hidden;\\" src=\\"https:\\/\\/blog.example.org\\/a-post'
+                    'hidden;\\" src=\\"https:\\/\\/www.example.test\\/a-post'
                     '\\/embed\\/#?secret=Ab12Cd34Ef\\" data-secret=\\"'
                     'Ab12Cd34Ef\\"><\\/iframe>"}}]'
                 )
