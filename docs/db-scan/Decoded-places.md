@@ -15,8 +15,8 @@ A place counts when a plugin reads a stored value, decodes it and prints the res
 
 Two kinds of decoding exist in `decoders.py`:
 
-- `GENERIC_DECODINGS` apply to any value that contains their marker. JSON escapes qualify because decoding them only gives back the value as it was before it was stored, and the rules already judge that value wherever it is stored plainly. Base64 is decoded in every value, because plugins and malware alike store markup that way, and a run that decodes to binary data, such as an image or a key, is passed over. WPBakery's raw shortcodes qualify because a shortcode is expanded wherever the text holding it is printed through `do_shortcode()`, whatever column holds it.
-- `DECODED_PLACES` apply only to the table, column and selecting key named. HTML entities belong here: in most places `&lt;script&gt;` is what escaping produces and is shown as text, so decoding entities everywhere would report harmless text.
+- `GENERIC_DECODINGS` apply to any value that contains their marker. JSON and JavaScript escapes qualify because decoding them only gives back the value as it was before it was stored, or as a browser reads a script, and the rules already judge that value wherever it is stored plainly. Base64 is decoded in every value, because plugins and malware alike store markup that way, and a run that decodes to binary data, such as an image or a key, is passed over. WPBakery's raw shortcodes qualify because a shortcode is expanded wherever the text holding it is printed through `do_shortcode()`, whatever column holds it. Tag attributes qualify because a browser decodes the entities in an attribute value, and rewrites an address, before using it, wherever the tag is printed.
+- `DECODED_PLACES` apply only to the table, column and selecting key named. HTML entities outside tags belong here: in most places `&lt;script&gt;` is what escaping produces and is shown as text, so decoding entities everywhere would report harmless text.
 
 ### 1. Collect the plugins
 
@@ -30,7 +30,7 @@ From the plugins directory, list every call of a function that turns an encoded 
 grep -rnoE "\b(html_entity_decode|htmlspecialchars_decode|wp_specialchars_decode|rawurldecode|urldecode|base64_decode|gzinflate|gzuncompress|gzdecode|str_rot13|hex2bin|json_decode)\s*\(" --include=*.php .
 ```
 
-`json_decode()` and `base64_decode()` calls need no tracing one by one, because JSON escapes and base64 are decoded in every value; a `base64_decode()` whose result is decoded again, as WPBakery's `rawurldecode( base64_decode() )`, still needs it. Set aside the calls that do not read stored data, or whose result is not printed as a page: decoding of API responses, request parameters, keys, archives, file contents, URLs and paths, email subjects and bodies, CSV exports and command-line output. A call in a bundled third-party library, such as phpseclib, the Symfony polyfills or mPDF, falls in that group too.
+`json_decode()` and `base64_decode()` calls need no tracing one by one, because JSON and JavaScript escapes and base64 are decoded in every value; a `base64_decode()` whose result is decoded again, as WPBakery's `rawurldecode( base64_decode() )`, still needs it. Set aside the calls that do not read stored data, or whose result is not printed as a page: decoding of API responses, request parameters, keys, archives, file contents, URLs and paths, email subjects and bodies, CSV exports and command-line output. A call in a bundled third-party library, such as phpseclib, the Symfony polyfills or mPDF, falls in that group too.
 
 ### 3. Trace each call that reads stored data
 

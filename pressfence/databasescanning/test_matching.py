@@ -1,4 +1,6 @@
+import base64
 import unittest
+from unittest import mock
 
 from . import matching
 
@@ -49,8 +51,10 @@ class TestMatching(unittest.TestCase):
                 matching.match_rows(
                     [(None, ['eval(atob(x)); eval(y)', 'atob'])]
                 ),
-                [[(1, 0, 5, 9, None, None), (1, 1, 0, 4, None, None),
-                  (2, 0, 0, 4, None, None), (2, 0, 15, 19, None, None)]]
+                [[(1, 0, 5, 9, None, None, None),
+                  (1, 1, 0, 4, None, None, None),
+                  (2, 0, 0, 4, None, None, None),
+                  (2, 0, 15, 19, None, None, None)]]
             )
 
     def test_hex_every_place(self):
@@ -60,7 +64,8 @@ class TestMatching(unittest.TestCase):
             )
         self.assertEqual(
                 matching.match_rows([(None, ['ab cd ab cd ab'])]),
-                [[(1, 0, 0, 5, None, None), (1, 0, 6, 11, None, None)]]
+                [[(1, 0, 0, 5, None, None, None),
+                  (1, 0, 6, 11, None, None, None)]]
             )
 
     def test_exception_clears_the_match_it_matches(self):
@@ -74,13 +79,13 @@ class TestMatching(unittest.TestCase):
                 matching.match_rows([(None, [
                     'remote api.wordpress.org remote evil.example'
                 ])]),
-                [[(1, 0, 25, 44, None, None)]]
+                [[(1, 0, 25, 44, None, None, None)]]
             )
         self.assertEqual(
                 matching.match_rows([(None, [
                     'remote evil.example /* api.wordpress.org */'
                 ])]),
-                [[(1, 0, 0, 19, None, None)]]
+                [[(1, 0, 0, 19, None, None, None)]]
             )
 
     def test_any_column_matches(self):
@@ -175,7 +180,7 @@ class TestMatching(unittest.TestCase):
         matching.initialize([(1, regex('ev+al'))], '(?!)')
         self.assertEqual(
                 matching.match_rows([(None, ['x', 'an evval'])]),
-                [[(1, 1, 3, 8, None, None)]]
+                [[(1, 1, 3, 8, None, None, None)]]
             )
 
     def test_hex_match_position_in_text(self):
@@ -185,30 +190,55 @@ class TestMatching(unittest.TestCase):
             )
         self.assertEqual(
                 matching.match_rows([(None, ['áá ab xx cd'])]),
-                [[(1, 0, 3, 11, None, None)]]
+                [[(1, 0, 3, 11, None, None, None)]]
             )
 
 
 class TestPrefilter(unittest.TestCase):
 
-    def _texts(self, pattern: str, flags: int = 0):
-        """@return The required texts matching finds for a pattern."""
-        return matching.required_texts(
-                matching.regex_parser.parse(pattern, flags)
+    def _requirement(self, pattern: str):
+        """@return What matching requires of a value for a pattern."""
+        return matching.requirement(matching.regex_parser.parse(pattern))
+
+    def test_requirement(self):
+        """
+        Every fixed text of a sequence is required, one alternative of every
+        set of alternatives, as the alternative itself requires it, and
+        nothing from what may be absent.
+        """
+        self.assertEqual(self._requirement(r'<script[^>]*>eval'),
+                         ('and', ['<script', '>eval']))
+        self.assertEqual(self._requirement('a(?:bcd|efg)'),
+                         ('or', ['bcd', 'efg']))
+        self.assertEqual(
+                self._requirement(
+                    r'String\.fromCharCode|document\s*\.\s*write\s*\('
+                ),
+                ('or', ['String.fromCharCode', ('and', ['document', 'write'])])
+            )
+        self.assertIsNone(self._requirement('(?:abcd)?x'))
+        self.assertIsNone(self._requirement('abcd|x'))
+        self.assertEqual(self._requirement('(?=abcd)x'), 'abcd')
+        self.assertIsNone(self._requirement('(?!abcd)x'))
+        self.assertEqual(self._requirement('(?:abcd){2,}'), 'abcd')
+
+    def test_prefilter_requires_every_group(self):
+        """
+        A value lacking one of the groups is passed over without running the
+        regex, though it holds another.
+        """
+        matcher = matching.RuleMatcher(
+                1, regex('document\\s*\\.\\s*write'), '(?!)'
             )
 
-    def test_required_texts(self):
-        """
-        The longest fixed text of a sequence is required, one of the texts of
-        every alternative, and nothing from what may be absent.
-        """
-        self.assertEqual(self._texts(r'<script[^>]*>eval'), ['<script'])
-        self.assertEqual(self._texts('a(?:bcd|efg)'), ['bcd', 'efg'])
-        self.assertEqual(self._texts('(?:abcd)?x'), None)
-        self.assertEqual(self._texts('abcd|x'), None)
-        self.assertEqual(self._texts('(?=abcd)x'), ['abcd'])
-        self.assertEqual(self._texts('(?!abcd)x'), None)
-        self.assertEqual(self._texts('(?:abcd){2,}'), ['abcd'])
+        class Unused:
+            def finditer(self, _value):
+                raise AssertionError('the regex ran')
+
+        matcher.regex = Unused()
+        self.assertEqual(matcher._find_in_value(
+                'document.title', b'document.title', 'document.title'
+            ), [])
 
     def test_characters_re_takes_as_equal_are_kept(self):
         """
@@ -231,8 +261,107 @@ class TestPrefilter(unittest.TestCase):
     def test_prefilter_skips_values_without_the_text(self):
         """A value without any required text is passed over."""
         matcher = matching.RuleMatcher(1, regex('eval\\s*\\(', 'i'), '(?!)')
-        self.assertEqual(matcher.required, ['eval'])
-        self.assertEqual(matcher.find(None, ['EVAL (x)', 'evl('],
-                                      [b'EVAL (x)', b'evl('],
-                                      ['eval (x)', 'evl(']),
-                         [(1, 0, 0, 6, None, None)])
+        self.assertEqual(matcher.required, 'eval')
+        self.assertEqual(
+                matcher._find_in_value('EVAL (x)', b'EVAL (x)', 'eval (x)'),
+                [(0, 6)]
+            )
+        self.assertEqual(matcher._find_in_value('evl(', b'evl(', 'evl('), [])
+
+
+# A rule whose nested repetition backtracks without end on STALLING: forty
+# a and then cb, which it never matches.
+STALL = regex('(?:a+)+b')
+STALLING = 'a' * 40 + 'cb'
+
+
+@unittest.skipUnless(matching.CPU_TIMER, 'no timer counting CPU time')
+class TestTimeLimit(unittest.TestCase):
+
+    def setUp(self):
+        # A short floor keeps the tests quick: with a rate of 1e-9 seconds
+        # per character every limit here is the floor.
+        floor = mock.patch.object(matching, 'LIMIT_FLOOR', 0.2)
+        floor.start()
+        self.addCleanup(floor.stop)
+
+    def test_rule_stopped_others_matched(self):
+        """
+        A rule whose time on a value runs out is given as a Match of its own
+        with start and end 0 and the CPU seconds it took; the next rule still
+        matches the value, and the rule has its whole limit again on the next
+        value.
+        """
+        matching.initialize([(1, STALL), (2, regex('eval\\('))], '(?!)', 1e-9)
+        # The next value's copy decoded from JSON escapes has the rule search
+        # it a second time.
+        found, after = matching.match_rows(
+                [(None, [STALLING + ' eval(x)']), (None, ['\\u003c aab'])]
+            )
+        self.assertEqual(
+                [match[:6] for match in found],
+                [(1, 0, 0, 0, None, None), (2, 0, 43, 48, None, None)]
+            )
+        self.assertGreaterEqual(found[0][6], 0.1)
+        self.assertIsNone(found[1][6])
+        self.assertEqual(after, [(1, 0, 7, 10, None, None, None)])
+
+    def test_one_limit_for_a_value_and_its_copies(self):
+        """
+        A rule has one limit for a value and its decoded copies together:
+        the timer is set once, with the limit, at the rule's first search of
+        the value, runs on through the searches of the copies, and is
+        stopped once after them.
+        """
+        value = '<b> \\u003cb\\u003e ' \
+            + base64.b64encode(b'<b> and enough text').decode()
+        matching.initialize([(1, regex('<b>'))], '(?!)', 1e-9)
+        calls = []
+        with mock.patch.object(matching.signal, 'setitimer',
+                               lambda *arguments: calls.append(arguments)):
+            found = matching.match_rows([(None, [value])])[0]
+        self.assertEqual([match[6] for match in found], [None] * len(found))
+        self.assertEqual(calls, [(matching.signal.ITIMER_VIRTUAL, 0.2),
+                                 (matching.signal.ITIMER_VIRTUAL, 0)])
+
+    def test_signal_raises_only_during_a_search(self):
+        """
+        The timer's signal ends a regular expression search that is running;
+        outside a search it only notes that the time has run out, so the
+        exception cannot come up in code between searches.
+        """
+        signal_number = matching.signal.SIGVTALRM
+        self.addCleanup(setattr, matching._timer, 'searching', False)
+        self.addCleanup(setattr, matching._timer, 'expired', False)
+        matching._timer.searching = False
+        matching._stop(signal_number, None)
+        self.assertTrue(matching._timer.expired)
+        matching._timer.searching = True
+        with self.assertRaises(matching.RuleStopped):
+            matching._stop(signal_number, None)
+
+    def test_no_limit_without_rate_or_timer(self):
+        """
+        Without a calibrated rate, or on a system without the CPU-time
+        timer, rules have no limit.
+        """
+        matching.initialize([(1, STALL)], '(?!)')
+        self.assertIsNone(matching.seconds_per_character)
+        with mock.patch.object(matching, 'CPU_TIMER', False):
+            matching.initialize([(1, STALL)], '(?!)', 1e-9)
+        self.assertIsNone(matching.seconds_per_character)
+
+    def test_calibration_measures_the_rules(self):
+        """
+        Calibration gives the CPU seconds per character the rules take on
+        the calibration text: more for more rules.
+        """
+        matching.initialize([(1, regex('eval\\('))], '(?!)')
+        few = matching.calibrate()
+        matching.initialize(
+                [(index, regex(f'x{index}|<[a-z]+[^>]*>'))
+                 for index in range(40)],
+                '(?!)'
+            )
+        self.assertGreater(few, 0)
+        self.assertGreater(matching.calibrate(), few)

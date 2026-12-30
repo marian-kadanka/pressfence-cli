@@ -206,6 +206,24 @@ class TestHumanReadableReport(unittest.TestCase):
                       + escape(Color.WHITE) + ':\n    Hi '
                       + highlighted('<script'), human(scan_result))
 
+    def test_stopped_rule_named_as_warning(self):
+        """
+        A rule whose time on the value ran out is a warning line saying so,
+        whatever the rule's own severity, and highlights nothing; the row is
+        colored as its heading match's severity, here the stop's.
+        """
+        stopped = DatabaseRuleMatch(FAILURE, 'option_value', 0, 0,
+                                    stopped=0.5)
+        scan_result = result(stopped)
+        scan_result.severity = stopped.severity
+        output = human(scan_result)
+        self.assertTrue(output.startswith(
+                escape(Color.WHITE) + label('Warning', Color.WHITE)
+                + ' Code run by eval() (rule 1): matching stopped after 0.5 s'
+                ' of CPU time\n'
+            ))
+        self.assertNotIn(f'{ESC}[1;37;41m', output)
+
 
 def csv_lines(scan_result: DatabaseScanResult) -> List[List[str]]:
     """
@@ -246,6 +264,19 @@ class TestColumns(unittest.TestCase):
                 ['warning', '2', 'Inline script', '', 'wp_options',
                  'option_value', 'option_id = 1532', '1', '26', '<script', '',
                  '', '', VALUE]
+            ])
+
+    def test_stopped_rule_line(self):
+        """
+        A rule whose time on the value ran out is a warning line whose
+        description says so, without a position or matched text.
+        """
+        self.assertEqual(csv_lines(result(
+                DatabaseRuleMatch(FAILURE, 'option_value', 0, 0, stopped=0.5)
+            )), [
+                ['warning', '1', 'Code run by eval(): matching stopped after '
+                 '0.5 s of CPU time', '', 'wp_options', 'option_value',
+                 'option_id = 1532', '', '', '', '', '', '', VALUE]
             ])
 
     def test_position_counts_lines(self):

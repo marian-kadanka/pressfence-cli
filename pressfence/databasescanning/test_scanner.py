@@ -6,6 +6,7 @@ import secrets
 import tempfile
 import unittest
 from typing import Dict, List, Optional, Set, Tuple
+from unittest import mock
 
 import pymysql
 
@@ -14,6 +15,7 @@ from ..intel.database_rules import DatabaseRule, DatabaseRuleSet, \
     load_database_rules
 from ..wordpress.database import WordpressDatabase, WordpressDatabaseServer
 from .baseline import COLUMNS, DatabaseBaseline
+from . import matching
 from .scanner import DEFAULT_RULES_FILE, DatabaseScanner, DatabaseScanResult
 
 # These tests need a MySQL 8 server on which the user may create and drop
@@ -1330,10 +1332,11 @@ class TestDecodedPlaces(SiteTestCase):
                             ]
         finally:
             connection.connection.close()
+        escapes = 'JSON and JavaScript escapes'
         self.assertEqual(found, {
                 ('options', 'cookie_notice_options'): {'HTML entities'},
                 ('posts', str(self.campaign)): {'HTML entities'},
-                ('postmeta', str(self.escaped)): {'JSON escapes'},
+                ('postmeta', str(self.escaped)): {escapes},
                 ('postmeta', str(self.encoded)): {'base64'}
             })
         self.assertEqual(list(decoded), [str(self.encoded)])
@@ -1466,3 +1469,79 @@ class TestEveryTable(SiteTestCase):
         self.assertTrue(first)
         self.assertEqual(second, [])
         self.assertEqual(scanner.scan_count, 1)
+
+
+class TestTimeLimit(SiteTestCase):
+    """
+    A rule whose time on a value runs out is reported as a warning, and the
+    other rules still report the row.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Forty a and then cb, on which (?:a+)+b backtracks without end.
+        stalling = 'a' * 40 + 'cb'
+        cls.both = cls.insert('options', option_name='both',
+                              option_value=stalling + ' eval(x)')
+        cls.stalled = cls.insert('options', option_name='stalled',
+                                 option_value=stalling)
+
+    def setUp(self):
+        if not matching.CPU_TIMER:
+            self.skipTest('no timer counting CPU time')
+        # A short floor keeps the test quick, in the worker processes too,
+        # which are forked with it.
+        floor = mock.patch.object(matching, 'LIMIT_FLOOR', 0.2)
+        floor.start()
+        self.addCleanup(floor.stop)
+        self.rule_set = DatabaseRuleSet()
+        for identifier, pattern in (
+                    ('a-stall', '(?:a+)+b'), ('eval', 'eval\\(')
+                ):
+            self.rule_set.add_rule(DatabaseRule(
+                    identifier, {'kind': 'regex', 'pattern': pattern},
+                    f'Rule {identifier}', 'failure'
+                ))
+
+    def _results(self, workers: int) -> Dict[int, DatabaseScanResult]:
+        """
+        @param workers The worker processes the scan uses.
+        @return The reported options by option_id.
+        """
+        connection = self.database.connect()
+        try:
+            return {
+                    result.row['option_id']: result
+                    for result in DatabaseScanner(
+                        self.rule_set, workers=workers
+                    ).scan(connection)
+                }
+        finally:
+            connection.connection.close()
+
+    def test_stopped_rule_reported_as_warning(self):
+        """
+        A row another rule matches is reported under it as a failure, with
+        the stopped rule as a warning; a row only the stopped rule is in is
+        reported under it as a warning. The stopped rule, a failure, comes
+        first in the rules' order. Worker processes report the same.
+        """
+        for workers in (1, 2):
+            with self.subTest(workers=workers):
+                results = self._results(workers)
+                both = results[self.both]
+                self.assertEqual((both.rule.identifier, both.severity),
+                                 ('eval', 'failure'))
+                self.assertEqual(
+                        [(match.rule.identifier, match.severity,
+                          match.stopped is not None)
+                         for match in both.matches],
+                        [('a-stall', 'warning', True),
+                         ('eval', 'failure', False)]
+                    )
+                stalled = results[self.stalled]
+                self.assertEqual(
+                        (stalled.rule.identifier, stalled.severity),
+                        ('a-stall', 'warning')
+                    )

@@ -122,7 +122,8 @@ class DatabaseRuleMatch:
                 end: int,
                 accepted: bool = False,
                 decoding: Optional[str] = None,
-                decoded: Optional[Tuple[str, int, int]] = None
+                decoded: Optional[Tuple[str, int, int]] = None,
+                stopped: Optional[float] = None
             ):
         """
         @param column   The column the rule matched in.
@@ -130,11 +131,15 @@ class DatabaseRuleMatch:
         @param end      Where the matched text ends in the column's value.
         @param accepted True when the baseline accepts the rule in this row.
         @param decoding The decodings that turned the stored text into the
-                        text the rule matched, such as 'JSON escapes'; None
-                        when the rule matched the stored text itself.
+                        text the rule matched, such as 'JSON and
+                        JavaScript escapes'; None when the rule matched the
+                        stored text itself.
         @param decoded  For a match found by decoding base64, the decoded
                         text of the stored text from start to end, and where
                         the rule matched in it; None for any other match.
+        @param stopped  For a rule whose time on the column's value ran out,
+                        the CPU seconds it had taken, with start and end 0;
+                        None for a match.
         """
         self.rule = rule
         self.column = column
@@ -144,6 +149,10 @@ class DatabaseRuleMatch:
         self.decoding = decoding
         self.decoded_text, self.decoded_start, self.decoded_end = \
             decoded if decoded is not None else (None, None, None)
+        self.stopped = stopped
+        # A rule stopped on a value is reported as a warning whatever its own
+        # severity: legitimate content can be slow too.
+        self.severity = 'warning' if stopped is not None else rule.severity
 
 
 class DatabaseScanResult:
@@ -194,6 +203,9 @@ class DatabaseScanResult:
         self.key_columns = key_columns if key_columns is not None else []
         self.name_columns = name_columns if name_columns is not None \
             else self.key_columns
+        # The severity of the match that heads the row: its rule's, or a
+        # warning for a rule whose time on the value ran out.
+        self.severity = rule.severity if rule is not None else None
 
 
 def match_here(rows: List[matching.Row]) -> Future:
@@ -235,6 +247,11 @@ class DatabaseScanner:
         self.scanned_databases = set()
         self.scan_count = 0
         self.timer = Timer(start=False)
+        # The CPU seconds per character the rules take on this computer,
+        # which each rule's time limit on a value is based on, measured by
+        # matching.calibrate() before the first database is scanned; None
+        # until then, and where the system has no CPU-time timer.
+        self.rate: Optional[float] = None
 
     def _get_site_hosts(
                 self,
@@ -482,8 +499,8 @@ class DatabaseScanner:
                         key_columns=key_columns,
                         name_columns=name_columns
                     )
-                for identifier, column, start, end, decoding, decoded \
-                        in found:
+                for identifier, column, start, end, decoding, decoded, \
+                        stopped in found:
                     rule = self.rule_set.get_rule(identifier)
                     result.matches.append(DatabaseRuleMatch(
                             rule,
@@ -493,19 +510,25 @@ class DatabaseScanner:
                             self.baseline is not None
                             and self.baseline.is_accepted(result, rule),
                             decoding,
-                            decoded
+                            decoded,
+                            stopped
                         ))
                 # Rules come failures first, and specific rules before
-                # general ones, so the first match not accepted heads it.
+                # general ones, so the first match not accepted heads it;
+                # a failure rule stopped on a value counts as a warning.
+                waiting = [
+                        match for match in result.matches if not match.accepted
+                    ]
                 primary = next(
-                        (match for match in result.matches
-                         if not match.accepted),
-                        None
+                        (match for match in waiting
+                         if match.severity == 'failure'),
+                        waiting[0] if waiting else None
                     )
                 if primary is None:
                     self.accepted_count += 1
                     continue
                 result.rule = primary.rule
+                result.severity = primary.severity
                 result.match = (primary.column, primary.start, primary.end)
                 # A rule accepted in the row is not reported again in it.
                 result.matches = [
@@ -546,19 +569,29 @@ class DatabaseScanner:
                 (rule.identifier, rule.match)
                 for rule in self.rule_set.get_rules()
             ]
+        if self.rate is None and matching.CPU_TIMER:
+            matching.initialize(rules, site_hosts)
+            self.rate = matching.calibrate()
+            log.log(
+                    VERBOSE,
+                    'Rules calibrated: a rule may take '
+                    f'{matching.LIMIT_MARGIN * self.rate * 1e6:.1f} '
+                    'seconds of CPU time per million characters of a value, '
+                    f'and at least {matching.LIMIT_FLOOR} seconds'
+                )
         executor = None
         if self.workers > 1:
             # Each worker process compiles the rules once.
             executor = ProcessPoolExecutor(
                     self.workers,
                     initializer=matching.initialize,
-                    initargs=(rules, site_hosts)
+                    initargs=(rules, site_hosts, self.rate)
                 )
 
             def submit(rows: List[matching.Row]) -> Future:
                 return executor.submit(matching.match_rows, rows)
         else:
-            matching.initialize(rules, site_hosts)
+            matching.initialize(rules, site_hosts, self.rate)
             submit = match_here
         try:
             tables = self._get_tables(connection)

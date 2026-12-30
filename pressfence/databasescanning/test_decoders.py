@@ -1,5 +1,6 @@
 import base64
 import json
+import time
 import unittest
 import urllib.parse
 
@@ -21,9 +22,9 @@ class TestView(unittest.TestCase):
         text a decoding left alone keeps its offsets.
         """
         stored = 'ab \\u003cscript\\u003e cd'
-        text, segments = decoders.json_escapes(stored)
+        text, segments = decoders.script_escapes(stored)
         view = decoders.View(text, decoders.View(stored), segments,
-                             'JSON escapes')
+                             'JSON and JavaScript escapes')
         self.assertEqual(text, 'ab <script> cd')
         start = text.index('<script')
         self.assertEqual(view.stored_span(start, start + len('<script')),
@@ -55,6 +56,146 @@ class TestDecodings(unittest.TestCase):
                 decoders.wpbakery_raw(f'[vc_raw_js]{body}[/vc_raw_js]')[0],
                 f'[vc_raw_js]{SCRIPT}[/vc_raw_js]'
             )
+
+    def test_wpbakery_shortcodes_as_wordpress_reads_them(self):
+        """
+        A shortcode's content runs to the first closing shortcode of its
+        kind, its tags stripped before decoding, in either case; an opening
+        shortcode with no closing one after it is left as it is, and so is
+        every later one of its kind.
+        """
+        body = base64.b64encode(urllib.parse.quote(SCRIPT).encode()).decode()
+        self.assertEqual(
+                decoders.wpbakery_raw(
+                    f'[VC_RAW_HTML x="1"]{body[:8]}<br>{body[8:]}'
+                    '[/vc_raw_html] [vc_raw_js]a'
+                )[0],
+                f'[VC_RAW_HTML x="1"]{SCRIPT}[/vc_raw_html] [vc_raw_js]a'
+            )
+        self.assertIsNone(decoders.wpbakery_raw(
+                f'[vc_raw_js]{body}[vc_raw_html]{body}[/vc_raw_html'
+            ))
+
+    def test_script_escapes(self):
+        """
+        \\xHH, \\uHHHH and \\u{H…} are decoded where they stand for an ASCII
+        character; an escape after an escaped backslash is the backslash and
+        text, and an escape of another character is left as it is.
+        """
+        self.assertEqual(
+                decoders.script_escapes(
+                    "'\\x2f\\x2fa.example' \\u0068\\u{74}tp \\\\u0041 "
+                    '\\\\\\u0041 \\u00e1 \\u{1F600} \\xe1'
+                )[0],
+                "'//a.example' http \\\\u0041 \\\\A \\u00e1 \\u{1F600} \\xe1"
+            )
+        self.assertIsNone(decoders.script_escapes('\\u00e1 \\\\x41'))
+
+    def test_quotes_and_greater_than_signs_inside_values(self):
+        """
+        A > inside a quoted value is written &gt;; in a style value, a quote
+        of the other kind is written as an entity and an unquoted value is
+        quoted, in JSON too; values without any of these give no copy.
+        """
+        cases = [
+                ('<script title="a>b" src="x">',
+                 '<script title="a&gt;b" src="x">'),
+                ("<a title='a>b'>", "<a title='a&gt;b'>"),
+                ('<a title="&amp;a>b">', '<a title="&a&gt;b">'),
+                ('<a style="font-family:\'x\';display:none">',
+                 '<a style="font-family:&#39;x&#39;;display:none">'),
+                ("<a style='a:\"b\";display:none'>",
+                 "<a style='a:&quot;b&quot;;display:none'>"),
+                ('<a style=display:none href=x>',
+                 '<a style="display:none" href=x>'),
+                ('<a style=\\"font:\'x\';display:none\\">',
+                 '<a style=\\"font:&#39;x&#39;;display:none\\">'),
+            ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.tag_attributes(stored)[0], read)
+        for stored in ('<p style="color:red" title="a">', '<p style="">',
+                       '<a title="a&gt;b">', "<a style='font:\"x\"'"):
+            with self.subTest(stored=stored):
+                self.assertIsNone(decoders.tag_attributes(stored))
+
+    def test_css_escapes_in_style_values(self):
+        """
+        In a style value, a backslash and up to six hexadecimal digits, then
+        one optional space or line break, stand for that character; a
+        backslash and any other character but a line break for that
+        character; JSON escapes are decoded first in a value in JSON.
+        """
+        cases = [
+                ('<a style="displ\\61 y:none">', '<a style="display:none">'),
+                ('<a style="displ\\000061y:none">',
+                 '<a style="display:none">'),
+                ('<a style="displ\\61\r\ny:none">',
+                 '<a style="display:none">'),
+                ('<a style="\\64isplay:\\n\\one">',
+                 '<a style="display:none">'),
+                ('<a style="font:&#39;x&#39;;displ\\61 y:none">',
+                 '<a style="font:&#39;x&#39;;display:none">'),
+                ('<a style=\\"displ\\\\61 y:none\\">',
+                 '<a style=\\"display:none\\">'),
+            ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.tag_attributes(stored)[0], read)
+        self.assertIsNone(decoders.tag_attributes('<a style="a\\\nb">'))
+        self.assertEqual(
+                decoders.tag_attributes('<a title="a>displ\\61 y">')[0],
+                '<a title="a&gt;displ\\61 y">'
+            )
+
+    def test_tags_read_as_a_browser_reads_them(self):
+        """
+        A tag whose quoted value is never closed takes in the rest of the
+        text: no tag starts inside it.
+        """
+        self.assertIsNone(decoders.tag_attributes(
+                '<a title=\'x> <img src="\\\\a.example/i.png">'
+            ))
+
+    def test_srcdoc_pages(self):
+        """
+        An iframe's first srcdoc attribute gives its page, with entities and,
+        in JSON, escapes decoded, each page on a line of its own; the rest of
+        the text, and a srcdoc on any other tag, are left out.
+        """
+        self.assertEqual(
+                decoders.iframe_documents(
+                    '<p>a</p><iframe title="t" srcdoc="&lt;script&gt;x()'
+                    '&lt;/script&gt;" srcdoc="&lt;b&gt;"></iframe>'
+                    '<div srcdoc="&lt;i&gt;"></div>'
+                    "<IFRAME srcdoc='&lt;p&gt;'></IFRAME> end"
+                )[0],
+                '<script>x()</script>\n<p>'
+            )
+        self.assertEqual(
+                decoders.iframe_documents(
+                    '{"html":"<iframe srcdoc=\\"\\u003cb\\u003e&lt;\\/b'
+                    '&gt;\\"><\\/iframe>"}'
+                )[0],
+                '<b></b>'
+            )
+        self.assertIsNone(decoders.iframe_documents('<div srcdoc="x">'))
+
+    def test_decodings_take_time_in_proportion_to_the_text(self):
+        """
+        Text built to make a search start over at every < or opening
+        shortcode, 2,000,000 characters of it, takes each decoding well
+        under a second, not the minutes a search that starts over takes.
+        """
+        for unit in ('<meta ', '<a x="', '<a href=', '<iframe srcdoc=x ',
+                     '[vc_raw_html]',
+                     '[vc_raw_js', '<', '\\', '<a style="\\61 '):
+            text = unit * (2000000 // len(unit))
+            for name, _triggers, decode in decoders.GENERIC_DECODINGS:
+                with self.subTest(unit=unit, decoding=name):
+                    start = time.process_time()
+                    decode(text)
+                    self.assertLess(time.process_time() - start, 1)
 
     def test_base64_forwards_and_reversed(self):
         """
@@ -88,8 +229,126 @@ class TestDecodings(unittest.TestCase):
             ))
 
     def test_nothing_to_decode(self):
-        self.assertIsNone(decoders.json_escapes('no escapes'))
+        self.assertIsNone(decoders.script_escapes('no escapes'))
         self.assertIsNone(decoders.html_entities('no entities'))
+
+    def test_entities_inside_tags(self):
+        """
+        Entities in a tag's attribute values are decoded as a browser decodes
+        them: a numeric one also without its semicolon or with leading
+        zeros, and in a value holding ">". Entities outside tags, and in a
+        tag's or an attribute's name, are left as they are.
+        """
+        self.assertEqual(
+                decoders.tag_attributes(
+                    '<script src="https&#58;//a&#x2F;b" title=">&#0000000058'
+                    '"> &lt;b&gt; <scr&#105;pt x&#61;y>'
+                )[0],
+                '<script src="https://a/b" title="&gt;:"> &lt;b&gt; '
+                '<scr&#105;pt x&#61;y>'
+            )
+        self.assertIsNone(decoders.tag_attributes('&lt;script&gt; &#58;'))
+
+    def test_addresses_read_as_a_browser_reads_them(self):
+        """
+        In an attribute holding an address, a browser strips spaces and
+        control characters at either end, removes tabs and line breaks,
+        reads a run of slashes and backslashes after an http(s), ws(s) or
+        ftp scheme, or of two or more at the start, as //, a scheme without
+        slashes as followed by //, and a backslash before ? or # as a slash.
+        """
+        cases = [
+                ('<script src=" \x01https://a.example/x.js ">',
+                 '<script src="https://a.example/x.js">'),
+                ('<script src="ht\ttps://a.exa\nmple/x.js">',
+                 '<script src="https://a.example/x.js">'),
+                ('<iframe src="https:\\\\a.example/f">',
+                 '<iframe src="https://a.example/f">'),
+                ('<script src="\\\\a.example/x.js">',
+                 '<script src="//a.example/x.js">'),
+                ('<script src="/\\a.example/x.js">',
+                 '<script src="//a.example/x.js">'),
+                ('<script src="wss:\\\\a.example/x">',
+                 '<script src="wss://a.example/x">'),
+                ('<script src="https:\\/a.example/x.js">',
+                 '<script src="https://a.example/x.js">'),
+                ('<script src="HTTPS:a.example/x.js">',
+                 '<script src="HTTPS://a.example/x.js">'),
+                ('<script src="https:/a.example/x.js">',
+                 '<script src="https://a.example/x.js">'),
+                ('<a href="/a\\b?c\\d#e\\f">',
+                 '<a href="/a/b?c\\d#e\\f">'),
+                ('<img data-lazy-src="\\\\a.example/i.png">',
+                 '<img data-lazy-src="//a.example/i.png">'),
+                ('<a href="java\tscript:a()">',
+                 '<a href="javascript:a()">'),
+                ('<a href=\'\\\\a.example/\'>',
+                 '<a href=\'//a.example/\'>'),
+                ('<a href=\\\\a.example/>',
+                 '<a href=//a.example/>'),
+                ('<a title="\\\\a" href="a\\b">',
+                 '<a title="\\\\a" href="a/b">'),
+            ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.tag_attributes(stored)[0], read)
+
+    def test_addresses_a_browser_reads_as_written(self):
+        """
+        An address the browser reads as written gives no decoded text:
+        two slashes, one slash, backslashes in a data: or javascript:
+        address or after ?, and a scheme with nothing after it.
+        """
+        for stored in (
+                    '<script src="https://a.example/x.js">',
+                    '<script src="//a.example/x.js">',
+                    '<a href="/page">',
+                    '<a href="data:text/html,a\\b">',
+                    '<a href="javascript:a(\'\\\\\')">',
+                    '<a href="?q=a\\b">',
+                    '<script src="https:">',
+                    '<script src=\\"https:\\/\\/a.example\\/x.js\\">'
+                ):
+            with self.subTest(stored=stored):
+                self.assertIsNone(decoders.tag_attributes(stored))
+
+    def test_addresses_in_json(self):
+        """
+        A value quoted with \\" sits in a JSON string: \\/ is a slash and
+        stays as it is stored, \\\\ is one backslash, and \\t a tab.
+        """
+        self.assertEqual(
+                decoders.tag_attributes(
+                    '<script src=\\"\\thttps:\\\\\\\\a.example'
+                    '\\/x.js\\">'
+                )[0],
+                '<script src=\\"https://a.example\\/x.js\\">'
+            )
+
+    def test_meta_refresh_address(self):
+        """
+        The address of a meta refresh is read as an address, whatever the
+        order of its attributes and the case of refresh; the content of
+        another meta tag is not.
+        """
+        self.assertEqual(
+                decoders.tag_attributes(
+                    '<meta content="0; url=\'\\\\a.example/\'" '
+                    'http-equiv="Refresh">'
+                )[0],
+                '<meta content="0; url=\'//a.example/\'" '
+                'http-equiv="Refresh">'
+            )
+        self.assertEqual(
+                decoders.tag_attributes(
+                    '<meta http-equiv="refresh" '
+                    'content="0;url=\' \\\\a.example/ \'">'
+                )[0],
+                '<meta http-equiv="refresh" content="0;url=\'//a.example/\'">'
+            )
+        self.assertIsNone(decoders.tag_attributes(
+                '<meta name="x" content="0;\\\\a.example/">'
+            ))
 
 
 class TestMatchRows(unittest.TestCase):
@@ -105,7 +364,7 @@ class TestMatchRows(unittest.TestCase):
         stored = '{"html":"\\u003cscript\\u003e"}'
         self.assertEqual(
                 matching.match_rows([(None, [stored])]),
-                [[(1, 0, 9, 21, 'JSON escapes', None)]]
+                [[(1, 0, 9, 21, 'JSON and JavaScript escapes', None, None)]]
             )
 
     def test_stored_match_not_repeated(self):
@@ -116,8 +375,8 @@ class TestMatchRows(unittest.TestCase):
         stored = '<script> \\u003cscript'
         self.assertEqual(
                 matching.match_rows([(None, [stored])]),
-                [[(1, 0, 0, 7, None, None),
-                  (1, 0, 9, 21, 'JSON escapes', None)]]
+                [[(1, 0, 0, 7, None, None, None),
+                  (1, 0, 9, 21, 'JSON and JavaScript escapes', None, None)]]
             )
 
     def test_decodings_chain(self):
@@ -133,12 +392,54 @@ class TestMatchRows(unittest.TestCase):
         found = matching.match_rows([(None, [stored])])[0]
         self.assertEqual(
                 [match[4] for match in found],
-                ['base64, JSON escapes']
+                ['base64, JSON and JavaScript escapes']
             )
         # The decoded piece is the widget with its escapes decoded too.
         text, start, end = found[0][5]
         self.assertEqual(text, json.dumps({'settings': {'html': SCRIPT}}))
         self.assertEqual(text[start:end], '<script')
+
+    def test_srcdoc_page_matched_at_its_attribute(self):
+        """
+        A script in an iframe's srcdoc page is matched once, at the srcdoc
+        value it was decoded from, though the tag attributes' decoding finds
+        it too before the page's own decoding; the same decoding also finds
+        <script at &lt;script alone, another stored position.
+        """
+        stored = '<iframe srcdoc="&lt;script&gt;x()&lt;/script&gt;">'
+        self.assertEqual(
+                [match[:5] for match in matching.match_rows(
+                    [(None, [stored])]
+                )[0]],
+                [(1, 0, 16, 26, 'tag attributes as a browser reads them'),
+                 (1, 0, 16, 48, "pages in an iframe's srcdoc")]
+            )
+
+    def test_match_found_by_two_decodings_once(self):
+        """
+        A match the stored value holds, which a decoding of an entity inside
+        it finds again, is one match; so is a match inside one position of a
+        base64 string found through two chains of decodings after it.
+        """
+        matching.initialize(
+                [(1, {'kind': 'regex', 'pattern': '<a[^>]*>', 'flags': 'i'})],
+                '(?!)'
+            )
+        stored = '<a title="&#8220;x&#8221;" href="/">'
+        self.assertEqual(matching.match_rows([(None, [stored])]),
+                         [[(1, 0, 0, len(stored), None, None, None)]])
+        matching.initialize([(1, script_rule())], '(?!)')
+        decoded = '<iframe srcdoc="&lt;script&gt;x()&lt;/script&gt;">'
+        stored = base64.b64encode(decoded.encode()).decode()
+        self.assertEqual(
+                [match[4:6] for match in matching.match_rows(
+                    [(None, [stored])]
+                )[0]],
+                [('base64, tag attributes as a browser reads them',
+                  (decoded.replace('&lt;', '<'), 16, 23)),
+                 ("base64, pages in an iframe's srcdoc",
+                  ('<script>x()</script>', 0, 7))]
+            )
 
     def test_base64_piece_decoded(self):
         """
@@ -151,7 +452,7 @@ class TestMatchRows(unittest.TestCase):
         found = matching.match_rows([(None, [stored])])[0]
         self.assertEqual(found, [(
                 1, 0, stored.index(second), len(stored) - 2, 'base64',
-                ('Hi ' + SCRIPT, 3, 10)
+                ('Hi ' + SCRIPT, 3, 10), None
             )])
 
     def test_two_matches_in_one_base64_string(self):
@@ -163,8 +464,8 @@ class TestMatchRows(unittest.TestCase):
         stored = base64.b64encode(decoded.encode()).decode()
         found = matching.match_rows([(None, [stored])])[0]
         self.assertEqual(found, [
-                (1, 0, 0, len(stored), 'base64', (decoded, 0, 7)),
-                (1, 0, 0, len(stored), 'base64', (decoded, 18, 25))
+                (1, 0, 0, len(stored), 'base64', (decoded, 0, 7), None),
+                (1, 0, 0, len(stored), 'base64', (decoded, 18, 25), None)
             ])
 
     def test_match_through_two_decodings_once(self):
@@ -176,7 +477,7 @@ class TestMatchRows(unittest.TestCase):
         stored = base64.b64encode(decoded.encode()).decode()
         found = matching.match_rows([(None, [stored])])[0]
         self.assertEqual([match[4:] for match in found],
-                         [('base64', (decoded, 0, 7))])
+                         [('base64', (decoded, 0, 7), None)])
 
     def test_wpbakery_piece_decoded(self):
         """
@@ -202,7 +503,49 @@ class TestMatchRows(unittest.TestCase):
                     (None, [stored], None),
                     (None, [stored])
                 ]),
-                [[(1, 0, 0, 10, 'HTML entities', None)], [], []]
+                [[(1, 0, 0, 10, 'HTML entities', None, None)], [], []]
+            )
+
+
+class TestTagAttributes(unittest.TestCase):
+
+    def setUp(self):
+        matching.initialize([(1, {
+                'kind': 'regex', 'pattern': r'src="https://', 'flags': 'i'
+            })], '(?!)')
+
+    def test_found_in_any_value(self):
+        """
+        An address written with an entity is matched in any value, at the
+        stored text from the address's start to the entity's end.
+        """
+        stored = '<script src="https&#58;//other.example/x.js">'
+        self.assertEqual(
+                matching.match_rows([(None, [stored])]),
+                [[(1, 0, 8, 25, 'tag attributes as a browser reads them',
+                   None, None)]]
+            )
+
+    def test_address_read_as_stored_matched_once(self):
+        """
+        A match in an address the decoding reads as stored, though it
+        decodes an entity later in it, is the stored value's match only.
+        """
+        stored = '<script src="https://other.example/x.js?a&amp;b">'
+        self.assertEqual(
+                matching.match_rows([(None, [stored])]),
+                [[(1, 0, 8, 21, None, None, None)]]
+            )
+
+    def test_once_where_every_entity_is_decoded(self):
+        """
+        Where a place decodes every entity, a match is reported once, under
+        that decoding.
+        """
+        stored = '<script src="https&#58;//other.example/x.js">'
+        self.assertEqual(
+                matching.match_rows([(None, [stored], [['HTML entities']])]),
+                [[(1, 0, 8, 25, 'HTML entities', None, None)]]
             )
 
 

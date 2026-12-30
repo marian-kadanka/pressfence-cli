@@ -80,8 +80,11 @@ def position(record: 'DatabaseScanReportRecord') -> Tuple[str, str]:
     """
     @param record One match of a reported row.
     @return The line and character where the matched stored text starts in
-            the column's value.
+            the column's value, or two empty values for a rule stopped on
+            the value, which matched nothing.
     """
+    if record.match.stopped is not None:
+        return '', ''
     return line_and_character(
             column_text(record.result.row, record.match.column) or '',
             record.match.start
@@ -102,6 +105,19 @@ def decoded_position(record: 'DatabaseScanReportRecord') -> Tuple[str, str]:
         )
 
 
+def description(match: DatabaseRuleMatch) -> str:
+    """
+    @param match One match of a reported row.
+    @return Its rule's description, saying so when the rule's time on the
+            value ran out.
+    """
+    text = match.rule.description or ''
+    if match.stopped is not None:
+        text += f'{": " if text else ""}matching stopped after ' \
+            f'{match.stopped} s of CPU time'
+    return text
+
+
 def merge_spans(spans: List[List[int]]) -> List[List[int]]:
     """
     @param spans [start, end] of each match in one text.
@@ -117,10 +133,10 @@ def merge_spans(spans: List[List[int]]) -> List[List[int]]:
 
 
 class DatabaseScanReportColumn(ReportColumnEnum):
-    SEVERITY = 'severity', lambda record: record.match.rule.severity
+    SEVERITY = 'severity', lambda record: record.match.severity
     RULE_ID = 'rule_id', lambda record: record.match.rule.identifier
     RULE_DESCRIPTION = 'rule_description', \
-        lambda record: record.match.rule.description or ''
+        lambda record: description(record.match)
     DECODING = 'decoding', lambda record: record.match.decoding or ''
     TABLE = 'table', lambda record: record.result.table
     COLUMN = 'column', lambda record: record.match.column
@@ -185,20 +201,23 @@ class HumanReadableWriter(BaseHumanReadableWriter):
                 matches.
         """
         counts: Dict[tuple, int] = {}
-        rules = {}
+        matches = {}
         for match in result.matches:
-            key = (match.rule.identifier, match.decoding)
+            key = (match.rule.identifier, match.decoding, match.stopped)
             counts[key] = counts.get(key, 0) + 1
-            rules[key] = match.rule
+            matches[key] = match
         lines = []
         for key, count in counts.items():
-            rule = rules[key]
-            _identifier, decoding = key
+            match = matches[key]
+            rule = match.rule
             lines.append(
-                    f'{self._label(rule.severity, color)} '
+                    f'{self._label(match.severity, color)} '
                     + (f'{count}\u00d7 ' if count > 1 else '')
                     + f'{rule.description} (rule {rule.identifier})'
-                    + (f' decoded from {decoding}' if decoding else '')
+                    + (f' decoded from {match.decoding}'
+                       if match.decoding else '')
+                    + (f': matching stopped after {match.stopped} s of CPU '
+                       'time' if match.stopped is not None else '')
                     + '\n'
                 )
         return ''.join(lines)
@@ -242,7 +261,7 @@ class HumanReadableWriter(BaseHumanReadableWriter):
     def format_record(self, record) -> str:
         result = record.result
         # Color.YELLOW is the orange the output has always used.
-        color = Color.YELLOW if result.rule.severity == 'failure' \
+        color = Color.YELLOW if result.severity == 'failure' \
             else Color.WHITE
         output = [self._escape(color) + self._rule_lines(result, color)]
         columns: Dict[str, List[DatabaseRuleMatch]] = {}

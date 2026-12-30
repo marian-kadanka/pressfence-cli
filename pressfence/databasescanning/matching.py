@@ -1,9 +1,13 @@
 """
 Matches database rows against db-scan's rules with Python's re. A worker
-process calls initialize() once with the rules and the scanned site's hosts,
-then match_rows() for every batch of rows it is sent.
+process calls initialize() once with the rules, the scanned site's hosts and
+the rate calibrate() measured, then match_rows() for every batch of rows it
+is sent. Each rule has a limit of CPU time on each value, so that a value
+built to make a regular expression backtrack does not stall the scan.
 """
 import re
+import signal
+import time
 from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import _sre
@@ -40,11 +44,23 @@ Row = Union[
 
 # (rule ID, index of the content column, start, end of the matched text in
 # the stored value, the decodings that found it, or None when the rule
-# matches the value as stored, and for a match found by decoding base64 the
+# matches the value as stored, for a match found by decoding base64 the
 # decoded text of the pieces it falls in with the match's start and end in
-# that text, else None)
+# that text, else None, and the CPU seconds the rule had taken on the value
+# when its time ran out, else None). A rule whose time ran out has a Match
+# of its own, with start and end 0.
 Match = Tuple[str, int, int, int, Optional[str],
-              Optional[Tuple[str, int, int]]]
+              Optional[Tuple[str, int, int]], Optional[float]]
+
+# A rule may take this many times as long per character of a value, counting
+# its decoded copies, as all rules together took on calibration_text(), and
+# at least LIMIT_FLOOR seconds of CPU time.
+LIMIT_MARGIN = 10
+LIMIT_FLOOR = 0.5
+
+# Whether the system has the timer that counts the process's own CPU time:
+# Linux and macOS do, Windows does not, and there a rule has no limit.
+CPU_TIMER = hasattr(signal, 'SIGVTALRM') and hasattr(signal, 'setitimer')
 
 # How many decodings may be applied one after another: Elementor's cached
 # widget, say, is base64-encoded JSON, whose escapes are decoded in turn.
@@ -94,23 +110,31 @@ def fold(text: str) -> str:
     return text.lower() if text.isascii() else text.translate(fold_table)
 
 
-def required_texts(items) -> Optional[List[str]]:
+# What every match of a pattern holds: a text; ('and', parts), every one of
+# which it holds; or ('or', parts), one of which it holds.
+Requirement = Union[str, Tuple[str, List['Requirement']]]
+
+
+def requirement(items) -> Optional[Requirement]:
     """
-    Finds texts at least one of which every match of a parsed pattern
-    contains, so that a value holding none of them can be passed over without
-    running the regex: '<script[^>]*>eval' gives ['<script'], 'a(bcd|efg)'
-    gives ['bcd', 'efg'].
+    Finds what every match of a parsed pattern holds, so that a value
+    without it can be passed over without running the regex:
+    '<script[^>]*>eval' gives ('and', ['<script', '>eval']), 'a(bcd|efg)'
+    gives ('or', ['bcd', 'efg']), and String\\.fromCharCode|document\\s*\\.
+    \\s*write gives ('or', ['string.fromcharcode', ('and', ['document',
+    'write'])]) when folded.
 
     @param items A pattern as Python's regex parser returns it.
-    @return The texts, or None when the pattern has none worth searching for.
+    @return The requirement, its texts at least REQUIRED_TEXT_LENGTH long;
+            None when the pattern requires nothing worth searching for.
     """
-    candidates = []
-    run = []
+    parts: List[Requirement] = []
+    run: List[str] = []
 
     def end_run() -> None:
-        if run:
-            candidates.append([''.join(run)])
-            run.clear()
+        if len(run) >= REQUIRED_TEXT_LENGTH:
+            parts.append(''.join(run))
+        run.clear()
 
     for op, argument in items:
         if op is regex_constants.LITERAL:
@@ -119,31 +143,49 @@ def required_texts(items) -> Optional[List[str]]:
         end_run()
         inner = None
         if op is regex_constants.SUBPATTERN:
-            inner = required_texts(argument[-1])
+            inner = requirement(argument[-1])
         elif op is regex_constants.BRANCH:
-            alternatives = [required_texts(branch) for branch in argument[1]]
+            alternatives = [requirement(branch) for branch in argument[1]]
             if all(alternatives):
-                inner = [text for texts in alternatives for text in texts]
+                inner = ('or', alternatives)
         elif op in (
                     regex_constants.MAX_REPEAT, regex_constants.MIN_REPEAT,
                     getattr(regex_constants, 'POSSESSIVE_REPEAT', None)
                 ) and argument[0] >= 1:
-            inner = required_texts(argument[2])
+            inner = requirement(argument[2])
         elif op is getattr(regex_constants, 'ATOMIC_GROUP', None):
-            inner = required_texts(argument)
+            inner = requirement(argument)
         elif op is regex_constants.ASSERT:
             # A lookahead or lookbehind that must hold: its text is there.
-            inner = required_texts(argument[1])
+            inner = requirement(argument[1])
         if inner:
-            candidates.append(inner)
+            parts.append(inner)
     end_run()
-    candidates = [
-            texts for texts in candidates
-            if min(map(len, texts)) >= REQUIRED_TEXT_LENGTH
-        ]
-    if not candidates:
+    if not parts:
         return None
-    return max(candidates, key=lambda texts: min(map(len, texts)))
+    return parts[0] if len(parts) == 1 else ('and', parts)
+
+
+def _folded(required: Requirement) -> Requirement:
+    """@return The requirement with its texts folded by fold()."""
+    if isinstance(required, str):
+        return fold(required)
+    kind, parts = required
+    return kind, [_folded(part) for part in parts]
+
+
+def _holds(required: Requirement, text: str) -> bool:
+    """
+    @param required A requirement from requirement().
+    @param text     A value, folded when the requirement's texts are.
+    @return Whether the value holds the requirement.
+    """
+    if isinstance(required, str):
+        return required in text
+    kind, parts = required
+    if kind == 'and':
+        return all(_holds(part, text) for part in parts)
+    return any(_holds(part, text) for part in parts)
 
 
 class RuleMatcher:
@@ -166,26 +208,30 @@ class RuleMatcher:
                 ]
         else:
             self.regex = compile_regex(match, site_hosts)
-        # Texts one of which a value must contain for the regex to match it,
-        # compared folded when the pattern ignores case anywhere.
+        # What a value must hold for the regex to match it, compared folded
+        # when the pattern ignores case anywhere.
         self.required = None
         self.fold_case = False
         if self.regex is not None:
             parsed = regex_parser.parse(self.regex.pattern, self.regex.flags)
             self.fold_case = bool(self.regex.flags & re.IGNORECASE) \
                 or '(?i' in self.regex.pattern
-            texts = required_texts(parsed)
-            if texts:
-                self.required = [
-                        fold(text) if self.fold_case else text
-                        for text in texts
-                    ]
+            required = requirement(parsed)
+            if required is not None:
+                self.required = _folded(required) if self.fold_case \
+                    else required
         self.unless = [
                 compile_regex(spec, site_hosts)
                 for spec in match.get('unless', [])
             ]
         self.option_name = compile_regex(match['option_name'], site_hosts) \
             if 'option_name' in match else None
+        # The CPU seconds the rule may take on the value being matched and
+        # its decoded copies, or None for no limit, set by match_rows() for
+        # each value; and whether the timer runs for the rule on the value,
+        # set when its first search of the value starts.
+        self.limit: Optional[float] = None
+        self.timing = False
 
     def _find_in_value(
                 self,
@@ -225,9 +271,32 @@ class RuleMatcher:
         else:
             if self.required is not None:
                 text = folded if self.fold_case else value
-                if not any(required in text for required in self.required):
+                if not _holds(self.required, text):
                     return []
-            spans = [match.span() for match in self.regex.finditer(value)]
+            if self.limit is None:
+                spans = [match.span() for match in self.regex.finditer(value)]
+            else:
+                # The timer is set at the rule's first search of the value,
+                # past the prefilter, so that the rules the prefilter passes
+                # over cost no system calls, and runs on through the searches
+                # of the value's copies until match_rows() stops it; the
+                # exceptions are searched within the limit too.
+                if not self.timing:
+                    _timer.expired = False
+                    signal.setitimer(signal.ITIMER_VIRTUAL, self.limit)
+                    self.timing = True
+                elif _timer.expired:
+                    raise RuleStopped()
+                _timer.searching = True
+                try:
+                    return [
+                            match.span()
+                            for match in self.regex.finditer(value)
+                            if not any(regex.search(match.group())
+                                       for regex in self.unless)
+                        ]
+                finally:
+                    _timer.searching = False
         # An exception clears a match whose own text it matches.
         return [
                 (start, end) for start, end in spans
@@ -245,52 +314,127 @@ class RuleMatcher:
         return self.option_name is None \
             or (name is not None and self.option_name.search(name) is not None)
 
-    def find(
-                self,
-                name: Optional[str],
-                values: Sequence[Optional[str]],
-                encoded: Sequence[Optional[bytes]],
-                folded: Sequence[Optional[str]]
-            ) -> List[Match]:
-        """
-        @param name    The row's option_name, or None in a table without
-                       that column.
-        @param values  The row's content columns; None for a NULL column.
-        @param encoded The same values as UTF-8 bytes.
-        @param folded  The same values folded by fold().
-        @return Every place the rule matches in the row, column by column.
-        """
-        if not self.applies(name):
-            return []
-        found = []
-        for column, (value, data, text) in enumerate(
-                    zip(values, encoded, folded)
-                ):
-            if value is None:
-                continue
-            for start, end in self._find_in_value(value, data, text):
-                found.append((
-                        self.identifier, column, start, end, None, None
-                    ))
-        return found
 
-
-# The rules' matchers, in the order a row is reported under them, set by
-# initialize().
+# The rules' matchers, in the order a row is reported under them, and the
+# CPU seconds per character that a rule's limit is based on, or None for no
+# limit, set by initialize().
 matchers: List[RuleMatcher] = []
+seconds_per_character: Optional[float] = None
 
 
-def initialize(rules: List[Tuple[str, Dict]], site_hosts: str) -> None:
+class RuleStopped(Exception):
+    """A rule's time on a value ran out."""
+
+
+class _Timer:
+    """The state of the CPU-time timer of the rule matching a value."""
+
+    # True while a regular expression search runs, the only time the
+    # timer's signal may raise RuleStopped: raised anywhere else, the
+    # exception could escape match_rows().
+    searching = False
+    # True once the rule's time on the value has run out.
+    expired = False
+
+
+_timer = _Timer()
+
+
+def _stop(_signal: int, _frame) -> None:
+    """
+    Ends the regular expression search running when the CPU-time timer goes
+    off: CPython's regular expression engine checks for signals every 4,096
+    steps, and the exception the handler raises ends the search. Outside a
+    search the handler only notes that the time has run out, and the rule's
+    next search of the value raises it.
+
+    @param _signal SIGVTALRM.
+    @param _frame  The frame running when the signal came.
+    """
+    _timer.expired = True
+    if _timer.searching:
+        raise RuleStopped()
+
+
+def initialize(
+            rules: List[Tuple[str, Dict]],
+            site_hosts: str,
+            rate: Optional[float] = None
+        ) -> None:
     """
     @param rules      (ID, match) of each rule, in the order
                       DatabaseRuleSet.get_rules() gives them.
     @param site_hosts As for compile_regex().
+    @param rate       The CPU seconds per character calibrate() measured,
+                      which each rule's limit on a value is based on; None
+                      for no limit, as on a system without CPU_TIMER.
     """
-    global matchers
+    global matchers, seconds_per_character
     matchers = [
             RuleMatcher(identifier, match, site_hosts)
             for identifier, match in rules
         ]
+    seconds_per_character = rate if CPU_TIMER else None
+    if seconds_per_character is not None:
+        signal.signal(signal.SIGVTALRM, _stop)
+
+
+# Typical WordPress content, in the forms values hold it: block markup with
+# links, images, embeds and inline styles, Elementor's JSON, a tracking
+# script, a serialized option, prose with Slovak letters, an inline image.
+CALIBRATION_PIECES = [
+        '<!-- wp:paragraph -->\n<p>Odstavec s <a href="https://example.com/'
+        'clanok/">odkazom</a>, <strong>tučným</strong> textom a čísla 2024, '
+        'čšťžýáíé.</p>\n<!-- /wp:paragraph -->\n',
+        '<!-- wp:image {"id":12,"sizeSlug":"large"} -->\n<figure class="'
+        'wp-block-image size-large"><img src="https://example.com/wp-content/'
+        'uploads/2024/01/foto-1024x683.jpg" alt="Foto" class="wp-image-12" '
+        'srcset="https://example.com/wp-content/uploads/2024/01/foto.jpg '
+        '1200w, https://example.com/wp-content/uploads/2024/01/'
+        'foto-300x200.jpg 300w" sizes="(max-width: 1024px) 100vw, 1024px" />'
+        '</figure>\n'
+        '<!-- /wp:image -->\n',
+        '[{"id":"4f2a1b","elType":"section","settings":{"background_'
+        'background":"classic","gap":"wide"},"elements":[{"id":"9c3d2e",'
+        '"elType":"widget","settings":{"editor":"<p>Text s <a href=\\"https:'
+        '\\/\\/example.com\\/\\">odkazom<\\/a> a \\u00e1\\u010d.<\\/p>",'
+        '"title_color":"#333333"},"widgetType":"text-editor"}],"isInner":'
+        'false}]\n',
+        '<div class="wrap" style="display:flex;gap:12px;color:#333"><span '
+        'style="font-size:14px">Cena: 12,50&nbsp;&euro; s DPH &amp; '
+        'dopravou</span></div>\n',
+        '<script>window.dataLayer=window.dataLayer||[];function gtag(){'
+        'dataLayer.push(arguments);}gtag("js",new Date());gtag("config",'
+        '"G-ABC123");</script>\n',
+        '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" width="560" '
+        'height="315" frameborder="0" allowfullscreen></iframe>\n',
+        'a:3:{s:5:"title";s:13:"Nadpis strány";s:4:"size";i:12;s:5:"items";'
+        'a:2:{i:0;s:3:"one";i:1;s:3:"two";}}\n',
+        'Bežný text s vetami, číslami 2024 a adresou info@example.com, '
+        'ktorý pokračuje ďalšou vetou.\n',
+        '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAY'
+        'AAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" '
+        'alt="">\n'
+    ]
+# How many times the pieces are repeated: about 150,000 characters.
+CALIBRATION_REPEATS = 90
+
+
+def calibrate() -> float:
+    """
+    Measures how fast the rules initialize() was given run on this computer,
+    as the CPU seconds per character all of them together take on the
+    pieces of CALIBRATION_PIECES, repeated: the median of three runs.
+
+    @return The seconds per character.
+    """
+    text = ''.join(CALIBRATION_PIECES) * CALIBRATION_REPEATS
+    times = []
+    for _run in range(3):
+        start = time.process_time()
+        match_rows([(None, [text])])
+        times.append(time.process_time() - start)
+    return sorted(times)[1] / len(text)
 
 
 def _text(value) -> Optional[str]:
@@ -326,6 +470,13 @@ def decoded_views(
                 if any(trigger in view_folded for trigger in triggers)
             ]
         if view is stored:
+            # A place decoding every entity covers those inside tags; the
+            # addresses are read in the view it decodes.
+            if 'HTML entities' in decodings:
+                applied = [
+                        (name, decode) for name, decode in applied
+                        if decode is not decoders.tag_attributes
+                    ]
             applied += [
                     (name, decoders.PLACE_DECODINGS[name])
                     for name in decodings
@@ -350,9 +501,10 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
     @param rows The rows' option_name and text columns, and the decodings of
                 the places they are in.
     @return For each row, every place each rule matches in it, rule by rule
-            in the order initialize() got them, the stored value's matches
-            first and then those
-            only decoding finds; an empty list for a row no rule matches.
+            in the order initialize() got them and column by column, the
+            stored value's matches first and then those only decoding finds,
+            and a Match of its own for a rule whose time on a value ran out;
+            an empty list for a row no rule matches.
     """
     found = []
     for row in rows:
@@ -375,38 +527,51 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
                 ) if value is not None else []
                 for column, (value, text) in enumerate(zip(values, folded))
             ]
+        # One limit for each rule on a value and all its decoded copies, so
+        # that a value decoded many times cannot give a rule more time on it.
+        limits = [
+                max(LIMIT_FLOOR, LIMIT_MARGIN * seconds_per_character * (
+                    len(value) + sum(len(view.text) for view, _data, _text
+                                     in column_views)
+                ))
+                if value is not None and seconds_per_character is not None
+                else None
+                for value, column_views in zip(values, views)
+            ]
         row_matches = []
         for matcher in matchers:
-            matches = matcher.find(name, values, encoded, folded)
-            if any(views) and matcher.applies(name):
-                # A match in text a decoding left as it was is the match of
-                # the text it was decoded from, down to the stored value's
-                # own matches: (column, view, start, end) of each origin,
-                # the view None for the stored value.
-                seen = {
-                        (match[1], None, match[2], match[3])
-                        for match in matches
-                    }
-                for column, column_views in enumerate(views):
-                    for view, data, text in column_views:
+            if not matcher.applies(name):
+                continue
+            for column, value in enumerate(values):
+                if value is None:
+                    continue
+                matcher.limit = limits[column]
+                try:
+                    stored = matcher._find_in_value(
+                            value, encoded[column], folded[column]
+                        )
+                    if stored:
+                        row_matches.extend(
+                                (matcher.identifier, column, start, end, None,
+                                 None, None)
+                                for start, end in stored
+                            )
+                    if not views[column]:
+                        continue
+                    # One match per position (View.position()): the same
+                    # match found through several decodings, or in the
+                    # stored value too, is reported once, by the first
+                    # view it is found in.
+                    seen = set(stored)
+                    for view, data, text in views[column]:
                         for start, end in matcher._find_in_value(
                                     view.text, data, text
                                 ):
-                            origin, origin_start, origin_end = view.origin(
-                                    start, end
-                                )
-                            key = (
-                                    column,
-                                    origin if origin.parent else None,
-                                    origin_start,
-                                    origin_end
-                                )
+                            key = view.position(start, end)
                             if key in seen:
                                 continue
                             seen.add(key)
-                            stored_start, stored_end = view.stored_span(
-                                    start, end
-                                )
+                            stored_start, stored_end = key[:2]
                             decoded = None
                             if view.decodes_base64():
                                 piece_start, piece_end = view.decoded_span(
@@ -417,10 +582,19 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
                                         start - piece_start,
                                         end - piece_start
                                     )
-                            matches.append((
+                            row_matches.append((
                                     matcher.identifier, column, stored_start,
-                                    stored_end, view.describe(), decoded
+                                    stored_end, view.describe(), decoded,
+                                    None
                                 ))
-            row_matches.extend(matches)
+                except RuleStopped:
+                    row_matches.append((
+                            matcher.identifier, column, 0, 0, None, None,
+                            round(matcher.limit, 1)
+                        ))
+                finally:
+                    if matcher.timing:
+                        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
+                        matcher.timing = False
         found.append(row_matches)
     return found
