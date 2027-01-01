@@ -618,6 +618,40 @@ class TestDefaultRules(unittest.TestCase):
                 matching.match_rows([(None, [text])])
                 self.assertLess(time.process_time() - start, 1)
 
+    def test_hex_named_option_holding_base64(self):
+        """
+        An option whose whole name is 8 to 64 hex digits and whose whole
+        value is base64 of 40 or more characters is reported; a name with
+        other characters or of another length, and a value that is not all
+        base64 or is shorter, are not.
+        """
+        rule = next(rule for rule in self.rules
+                    if rule['id'] == 'pressfence-hex-named-base64')
+        matching.initialize([(rule['id'], rule)], r'www\.example\.test')
+        data = 'aHR0cHM6Ly9ub2RlLmV4YW1wbGUvZGF0YS50eHQgaHR0cHM6Ly9iLmV4YW1w'
+        cases = [
+                ('55e7183bded6e0fa810c47b04e65ea6e', data, True),
+                ('f58e3f70adba', data + 'bGU=', True),
+                ('A' * 64, data[:40] + '\r\n' + data[40:], True),
+                ('f58e3f70adba', data + '\n', True),
+                ('12345678', data, True),
+                ('widget_55e7183b', data, False),
+                ('1234567', data, False),
+                ('a' * 65, data, False),
+                ('f58e3f70adba',
+                 'a:2:{i:0;s:21:"https://node.example/";i:1;s:1:"b";}', False),
+                ('f58e3f70adba', data[:36], False),
+                ('f58e3f70adba', data + ' and words', False),
+                ('f58e3f70adba', 'Lorem ipsum dolor sit amet consectetur '
+                 'adipiscing elit', False),
+            ]
+        for name, value, reported in cases:
+            with self.subTest(name=name, value=value[:20]):
+                self.assertEqual(
+                        bool(matching.match_rows([(name, [value])])[0]),
+                        reported
+                    )
+
     def test_tag_attributes_read_in_linear_time(self):
         """
         A tag of 24 attributes quoted with \\" as in JSON, which none of

@@ -586,6 +586,9 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'Option named by 32 hex digits holding a base64-encoded '
             'serialized array'
         ): ('pressfence-hex-named-option', 2, '09daf481', False),
+        ('Pressfence CLI', 'Option named by hex digits holding base64'): (
+            'pressfence-hex-named-base64', 1, 'a9d93014', False
+        ),
         ('Pressfence CLI', 'PHP function name stored as a value'): (
             'pressfence-php-function-name', 2, '0e32963b', False
         ),
@@ -1276,6 +1279,15 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 'Pressfence CLI', 'Option named by 32 hex digits holding '
                 'a base64-encoded serialized array', FAILURE, 'regex',
                 r'/^YTo/', option_name=r'/^[0-9a-f]{32}$/i'
+            ),
+            # Malware computes the name of the option it reads back from the
+            # site, as md5(sha1($_SERVER['HTTP_HOST'])) or the first 12 hex
+            # digits of an md5(), so that no fixed name appears in its code.
+            Pattern(
+                'Pressfence CLI', 'Option named by hex digits holding base64',
+                WARNING, 'regex',
+                r'/^[A-Za-z0-9+\/]{40,}(?:\r?\n[A-Za-z0-9+\/]+)*={0,2}\s*$/',
+                option_name=r'/^[0-9a-f]{8,64}$/i'
             ),
             # A whole value, or a string in a serialized array.
             Pattern(
