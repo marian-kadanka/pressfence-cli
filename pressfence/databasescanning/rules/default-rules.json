@@ -905,6 +905,17 @@
   "source": "Pressfence CLI"
  },
  {
+  "id": "pressfence-spam-terms",
+  "version": 1,
+  "general": true,
+  "kind": "regex",
+  "pattern": "\\b(?:levitra|tramadol|slot\\s+gacor|judi\\s+online|replica\\s+(?:watches|handbags|rolex)|fake\\s+rolex|no\\s+credit\\s+check\\s+loan|porn\\s+video|xxx\\s+video|escort\\s+service|telegra\\.ph)\\b|\\[url=",
+  "flags": "i",
+  "severity": "warning",
+  "description": "Spam terms",
+  "source": "Pressfence CLI"
+ },
+ {
   "id": "pressfence-websocket",
   "version": 2,
   "general": true,

@@ -611,6 +611,9 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         ('Pressfence CLI', 'Script reading payment card fields'): (
             'pressfence-card-skimmer', 2, 'a982081f', False
         ),
+        ('Pressfence CLI', 'Spam terms'): (
+            'pressfence-spam-terms', 1, 'c14da79c', True
+        ),
         ('Pressfence CLI', 'Site address holding markup'): (
             'pressfence-site-address-markup', 2, '513888ad', False
         ),
@@ -1308,6 +1311,16 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 'Pressfence CLI', 'Code run through new Function()',
                 WARNING, 'regex',
                 r'/\bnew\s+Function\s*\(|' + tagged_call('Function') + '/i'
+            ),
+            # The spam terms of wp-malware-scan (src/wp_malware_scan/iocs.py,
+            # SPAM_TERMS) that no other rule finds; [url= opens a BBCode link
+            # and telegra.ph is a publishing site without accounts.
+            Pattern(
+                'Pressfence CLI', 'Spam terms', WARNING, 'regex',
+                r'/\b(?:levitra|tramadol|slot\s+gacor|judi\s+online|'
+                r'replica\s+(?:watches|handbags|rolex)|fake\s+rolex|'
+                r'no\s+credit\s+check\s+loan|porn\s+video|xxx\s+video|'
+                r'escort\s+service|telegra\.ph)\b|\[url=/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Script loaded from a data: URI',

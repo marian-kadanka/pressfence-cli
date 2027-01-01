@@ -473,6 +473,16 @@ class TestDefaultRules(unittest.TestCase):
                      '<iframe style="width:sign(0px)">',
                      '<iframe style="--a:0px;width:5px">']
                 ),
+                'pressfence-spam-terms': (
+                    ['Buy Levitra now', 'tramadol 50mg', 'slot gacor',
+                     'Judi  Online', 'replica watches', 'replica handbags',
+                     'Replica\nRolex', 'fake rolex', 'no credit check loan',
+                     'porn video', 'xxx video', 'escort service',
+                     '[url=https://a.example/]a[/url]',
+                     'https://telegra.ph/a-01-01'],
+                    ['porn videos', 'extramadol', 'replica of the watches',
+                     '[urls]']
+                ),
                 'pressfence-unicode-escaped-letters': (
                     ['\\u{68}\\u{69}\\u{74}\\u{6e}\\u{6f}\\u{77}'],
                     ['\\u{68}\\u{69}\\u{74}\\u{6e}\\u{6f}']
