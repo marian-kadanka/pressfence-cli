@@ -516,7 +516,7 @@ class TestDefaultRules(unittest.TestCase):
                      '[url=https://a.example/]a[/url]',
                      'https://telegra.ph/a-01-01'],
                     ['porn videos', 'extramadol', 'replica of the watches',
-                     '[urls]']
+                     '[urls]', 'telegra-ph']
                 ),
                 'pressfence-unicode-escaped-letters': (
                     ['\\u{68}\\u{69}\\u{74}\\u{6e}\\u{6f}\\u{77}'],
