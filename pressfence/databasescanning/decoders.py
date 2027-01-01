@@ -639,6 +639,45 @@ def tag_attributes(text: str) -> Decoded:
     return _apply(text, edits)
 
 
+# Spaces and block comments, which JavaScript allows between the parts of a
+# member access. A comment is read up to a length, so that a value of many
+# unclosed /* is read in time in proportion to its length.
+_JS_GAP = r'(?:\s|/\*[^*]{0,100}\*+(?:[^/*][^*]{0,100}\*+){0,10}/)*'
+
+# A member named in brackets by a quoted name, as ['eval'] or [`eval`], the ?.
+# of optional chaining allowed before the brackets; or ?. before a call or a
+# name. A quote may be escaped, as in JSON.
+# Only after what a member access follows: a name, a closing bracket or
+# parenthesis, or a string.
+JS_MEMBER = re.compile(
+        r'''(?<=[A-Za-z0-9_$\])'"`])(?:(\?\.)?''' + _JS_GAP + r'\[' + _JS_GAP
+        + r'''(\\?['"`])([A-Za-z_$][\w$]*)\2''' + _JS_GAP + r'\]'
+        r'|\?\.(?=[(A-Za-z_$]))'
+    )
+
+
+def js_members(text: str) -> Decoded:
+    """
+    Writes each member JavaScript reaches through brackets and a quoted name
+    with a dot, as a browser reads it the same: window['eval'] is
+    window.eval and document["write"] is document.write. Optional chaining
+    goes too: setTimeout?.(…) is setTimeout(…) and location?.href is
+    location.href. Only a member access is rewritten, after a name, a
+    closing bracket or parenthesis or a string: a JSON array such as
+    ["a","b"] follows a colon, a comma or an opening bracket and is left as
+    it is.
+    """
+    edits = []
+    for match in JS_MEMBER.finditer(text):
+        start = match.start()
+        if match.group(3) is not None:
+            edits.append((start, match.end(), '.' + match.group(3)))
+        else:
+            following = text[match.end():match.end() + 1]
+            edits.append((start, match.end(), '' if following == '(' else '.'))
+    return _apply(text, edits)
+
+
 def iframe_documents(text: str) -> Decoded:
     """
     Gives the page each iframe's srcdoc attribute holds, its entities and,
@@ -793,6 +832,9 @@ def wpbakery_raw(text: str) -> Decoded:
 GENERIC_DECODINGS: List[Tuple[str, Tuple[str, ...],
                               Callable[[str], Decoded]]] = [
         ('JSON and JavaScript escapes', ('\\u', '\\x'), script_escapes),
+        ('JavaScript members written in brackets',
+         ("['", '["', '[`', '[\\', '[ ', '[/', '[\t', '[\n', '[\r', '?.'),
+         js_members),
         ('tag attributes as a browser reads them', ('<',), tag_attributes),
         ('pages in an iframe\'s srcdoc', ('srcdoc',), iframe_documents),
         # Every value: '' is in any text.

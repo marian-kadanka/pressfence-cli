@@ -157,6 +157,33 @@ class TestDecodings(unittest.TestCase):
                 '<a title=\'x> <img src="\\\\a.example/i.png">'
             ))
 
+    def test_javascript_members(self):
+        """
+        A member reached through brackets and a quoted name is written with a
+        dot, spaces, comments and escaped quotes allowed; ?. before a call,
+        brackets or a name goes. A JSON array, an array index, a name that
+        is not an identifier and a ternary ? .5 are left as they are.
+        """
+        for stored, decoded in (
+                    ("window['eval']('x')", "window.eval('x')"),
+                    ('document["write"](1)', 'document.write(1)'),
+                    ("window /* c */ [ `setTimeout` ]('a;')",
+                     "window.setTimeout('a;')"),
+                    ("setTimeout?.('a;')", "setTimeout('a;')"),
+                    ("window?.['eval']('x')", "window.eval('x')"),
+                    ("location?.href = 'x'", "location.href = 'x'"),
+                    ('{"js":"window[\\"eval\\"](1)"}',
+                     '{"js":"window.eval(1)"}'),
+                    ("''['constructor']['constructor']('x')()",
+                     "''.constructor.constructor('x')()")
+                ):
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.js_members(stored)[0], decoded)
+        for stored in ('{"a":["b","c"],"d":[["e"]]}', 'x = a?.5:1',
+                       'arr[0]', "a['b-c']", 'Why?. Yes', "['eval']"):
+            with self.subTest(stored=stored):
+                self.assertIsNone(decoders.js_members(stored))
+
     def test_srcdoc_pages(self):
         """
         An iframe's first srcdoc attribute gives its page, with entities and,
@@ -188,6 +215,7 @@ class TestDecodings(unittest.TestCase):
         under a second, not the minutes a search that starts over takes.
         """
         for unit in ('<meta ', '<a x="', '<a href=', '<iframe srcdoc=x ',
+                     'a[/*', "a['/*", 'a?.',
                      '[vc_raw_html]',
                      '[vc_raw_js', '<', '\\', '<a style="\\61 '):
             text = unit * (2000000 // len(unit))
@@ -398,6 +426,24 @@ class TestMatchRows(unittest.TestCase):
         text, start, end = found[0][5]
         self.assertEqual(text, json.dumps({'settings': {'html': SCRIPT}}))
         self.assertEqual(text[start:end], '<script')
+
+    def test_javascript_member_matched_at_its_brackets(self):
+        """
+        A call the rules know written with brackets is matched, and maps
+        back to the stored text from the object to the brackets' end.
+        """
+        matching.initialize(
+                [(1, {'kind': 'regex', 'pattern': r'\bwindow\.eval\(',
+                      'flags': 'i'})],
+                '(?!)'
+            )
+        stored = "x; window['eval']('y')"
+        self.assertEqual(
+                [match[:5] for match in matching.match_rows(
+                    [(None, [stored])]
+                )[0]],
+                [(1, 0, 3, 18, 'JavaScript members written in brackets')]
+            )
 
     def test_srcdoc_page_matched_at_its_attribute(self):
         """
