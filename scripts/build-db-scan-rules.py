@@ -348,10 +348,10 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'kvnbbg-dangerous-exec', 2, '5f9be8b8', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'document_write'): (
-            'kvnbbg-document-write', 2, '85e67480', True
+            'kvnbbg-document-write', 2, '64a117e8', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'eval_usage'): (
-            'kvnbbg-eval-usage', 2, 'de857da6', True
+            'kvnbbg-eval-usage', 2, '7fa8870b', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'obfuscated_php_chain'): (
             'kvnbbg-obfuscated-php-chain', 2, '01abfb54', True
@@ -539,6 +539,9 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         ('ScanForge Database Security', 'xxx videos'): (
             'scanforge-spam-xxx-videos', 2, 'd0f8b92d', True
         ),
+        ('Pressfence CLI', 'Base address on another site'): (
+            'pressfence-base-address', 1, '4216c4b7', False
+        ),
         ('Pressfence CLI', 'Characters decoded with XOR'): (
             'pressfence-xor-decoding', 2, '960a3f6d', False
         ),
@@ -550,7 +553,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-javascript-obfuscator', 2, 'b56eab56', False
         ),
         ('Pressfence CLI', 'Code run through new Function()'): (
-            'pressfence-new-function', 2, '9334aa58', True
+            'pressfence-new-function', 2, '06d85a49', True
         ),
         ('Pressfence CLI', 'Command copied to the clipboard'): (
             'pressfence-clipboard-command', 2, '626cac82', False
@@ -562,7 +565,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-global-variable-call', 1, 'ea46920b', False
         ),
         ('Pressfence CLI', 'Function reached through constructor'): (
-            'pressfence-constructor-call', 2, '3b122c26', False
+            'pressfence-constructor-call', 2, '71e681c9', False
         ),
         ('Pressfence CLI', 'Hidden or off-screen link'): (
             'pressfence-hidden-link', 2, '09e23cc5', False
@@ -586,6 +589,11 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'Option named by 32 hex digits holding a base64-encoded '
             'serialized array'
         ): ('pressfence-hex-named-option', 2, '09daf481', False),
+        (
+            'Pressfence CLI',
+            'Object or embed loaded from a domain that is not a trusted '
+            'embed provider'
+        ): ('pressfence-untrusted-object', 1, '9964228a', True),
         ('Pressfence CLI', 'Option named by hex digits holding base64'): (
             'pressfence-hex-named-base64', 1, 'a9d93014', False
         ),
@@ -596,7 +604,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-assembled-property-name', 2, '66eca029', False
         ),
         ('Pressfence CLI', 'Redirect to another site'): (
-            'pressfence-redirect', 2, '6d63d881', False
+            'pressfence-redirect', 2, '77ac476f', False
         ),
         ('Pressfence CLI', 'Remote module loaded by import()'): (
             'pressfence-remote-import', 3, '86182038', False
@@ -604,7 +612,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         (
             'Pressfence CLI',
             'Request input and a command, file or function call in one value'
-        ): ('pressfence-request-input-call', 1, 'f951b8fb', True),
+        ): ('pressfence-request-input-call', 1, 'f34189d7', True),
         (
             'Pressfence CLI',
             'Script assembled from short hex-escaped strings'
@@ -614,7 +622,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'Script element created by code and loaded from a domain '
             'that is not a trusted embed, analytics or consent '
             'provider'
-        ): ('pressfence-script-loader', 3, '689cdcf1', False),
+        ): ('pressfence-script-loader', 3, 'ce45a49f', False),
         ('Pressfence CLI', 'Script loaded from a data: URI'): (
             'pressfence-data-uri-script', 2, '81d227d4', False
         ),
@@ -634,7 +642,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-unicode-escaped-letters', 2, '8a00ec01', False
         ),
         ('Pressfence CLI', 'WebSocket opened by stored code'): (
-            'pressfence-websocket', 2, 'b8242cd3', True
+            'pressfence-websocket', 2, '447e7ba7', True
         ),
     }
 
@@ -1054,11 +1062,27 @@ def kvnbbg() -> List[Pattern]:
             value = value.replace('|system|', '|')
         if name == 'document_write':
             # JavaScript allows spaces around a dot, and calls the function
-            # with a string in backticks too.
+            # with a string in backticks too; writeln() writes as write()
+            # does.
             value = rewrite(
                     value, r'/\bdocument\.write\s*\(/i',
-                    r'/\bdocument\s*\.\s*write\s*\(|'
-                    + tagged_call(r'document\s*\.\s*write') + '/i',
+                    r'/\bdocument\s*\.\s*write(?:ln)?\s*\(|'
+                    + tagged_call(r'document\s*\.\s*write(?:ln)?') + '/i',
+                    'Kvnbbg/wp-malware-scanner'
+                )
+        if name == 'eval_usage':
+            # JavaScript's eval is a value, which code calls without eval(
+            # appearing: (0, eval)(code) and (eval)(code) call it,
+            # .then(eval) and setTimeout(eval, 0, code) have a function
+            # call it, f = eval keeps it, eval.call(null, code) and
+            # [eval][0](code) reach it.
+            held = r'(?:[\w$]+\s*\.\s*)*eval\s*'
+            value = rewrite(
+                    value, r'/\beval\s*\(/i',
+                    r'/\beval\s*\(|\(\s*(?:[^()]{0,40},\s*)?' + held
+                    + r'\)\s*\(|[\w$\])]\(\s*' + held + r'[,)]|(?<![=!<>])=\s*'
+                    + held + r'[;,)}\n]|\beval\s*\.\s*(?:call|apply|bind)'
+                    r'\s*\(|\[\s*' + held + r'\]\s*\[/i',
                     'Kvnbbg/wp-malware-scanner'
                 )
         exceptions = [
@@ -1145,6 +1169,7 @@ def ishacked() -> Tuple[List[Pattern], List[str]]:
             r'(?:unescape|atob)|\batob\s*\(|' + tagged_call('atob') + '/i',
             'IsHacked'
         )
+    flash = r'application/(?:x-shockwave-flash|futuresplash)'
     frame_hosts = [host for host in frame_hosts
                    if host not in UNTRUSTED_HOSTS
                    and host not in UNTRUSTED_FRAME_HOSTS]
@@ -1184,6 +1209,20 @@ def ishacked() -> Tuple[List[Pattern], List[str]]:
                     tag='iframe', hosts=host_alternatives(frame_hosts),
                     paths=frame_paths
                 )
+            ),
+            # Chromium and WebKit show a page an object's data or an embed's
+            # src names as they show an iframe's. One whose first type is
+            # Flash's loads nothing, as no browser runs Flash.
+            Pattern(
+                'Pressfence CLI', 'Object or embed loaded from a domain that '
+                'is not a trusted embed provider', WARNING, 'regex',
+                unknown_source.replace(r'\bsrc', r'\b(?:src|data)').format(
+                    tag='(?:object|embed)',
+                    hosts=host_alternatives(frame_hosts), paths=frame_paths
+                ).replace(r'<(?:object|embed)\b', r'<(?:object|embed)\b(?!'
+                          + _first_attribute('type', '(?:' + _quoted(flash)
+                                             + '|' + flash + r'(?![^\s>]))')
+                          + ')', 1)
             ),
             Pattern(
                 'IsHacked', 'Inline script', WARNING, 'regex', INLINE_SCRIPT
@@ -1243,11 +1282,23 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
     request_input = r'''\$_GET\b|\$_POST\b|\$_REQUEST\b|\$_COOKIE\b|''' \
         r'''\$_FILES\b|\$_SERVER\s*\[\s*\\?["']HTTP_|php://input'''
     # Running a command, loading or writing a file, and calling a function
-    # whose name is a value: a variable, an array element or a string.
+    # whose name is a value: a variable, an array element or a string. A
+    # command also runs as a string in backticks, which PHP's backtick
+    # operator runs, and as a function name that array_map() and the like
+    # call.
     dangerous_call = r'''\b(?:system|exec|shell_exec|passthru|proc_open|''' \
         r'''popen|pcntl_exec|file_put_contents|move_uploaded_file|''' \
         r'''call_user_func(?:_array)?)\s*\(|\b(?:include|require)''' \
-        r'''(?:_once)?\s*(?=[(\$'"])|\$\w+(?:\s*\[[^\]\n]*\])*\s*\('''
+        r'''(?:_once)?\s*(?=[(\$'"])|\$\w+(?:\s*\[[^\]\n]*\])*\s*\(|''' \
+        r'''(?:[=(,]|\becho|\bprint|\breturn)\s*`(?=[^`]*?\$(?!\{)\w)|''' \
+        r'''\b(?:array_map|array_filter|array_walk(?:_recursive)?|''' \
+        r'''array_reduce|u[ak]?sort|register_shutdown_function|''' \
+        r'''register_tick_function|forward_static_call(?:_array)?|''' \
+        r'''iterator_apply|ob_start|set_error_handler|''' \
+        r'''set_exception_handler|spl_autoload_register|''' \
+        r'''preg_replace_callback(?:_array)?)\s*\([^;]{0,200}?\\?["']''' \
+        r'''(?:system|exec|shell_exec|passthru|proc_open|popen|''' \
+        r'''pcntl_exec|assert|file_put_contents)\\?["']'''
     # Zero, written as 0, 0.0 or .0, with a sign or an exponent, with or
     # without a unit.
     zero = r'(?:[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?)(?![.\d])'
@@ -1339,7 +1390,10 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             Pattern(
                 'Pressfence CLI', 'Code run through new Function()',
                 WARNING, 'regex',
-                r'/\bnew\s+Function\s*\(|' + tagged_call('Function') + '/i'
+                r'/\bnew\s+Function\s*\(|' + tagged_call('Function')
+                # Function(code) makes the same function as new Function(code);
+                # function( is not it.
+                + r'|(?<![\w$])(?-i:Function)\s*\(/i'
             ),
             # The spam terms of wp-malware-scan (src/wp_malware_scan/iocs.py,
             # SPAM_TERMS) that no other rule finds; [url= opens a BBCode link
@@ -1377,7 +1431,8 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             ),
             Pattern(
                 'Pressfence CLI', 'WebSocket opened by stored code',
-                WARNING, 'regex', r'/\bnew\s+WebSocket\s*\(/i'
+                WARNING, 'regex',
+                r'/\bnew\s+(?:[\w$]+\s*\.\s*)*WebSocket\s*\(/i'
             ),
             # Six letters written as \u0064\u006f..., which no JSON encoder
             # produces for plain letters.
@@ -1403,7 +1458,11 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 'Pressfence CLI', 'Function reached through constructor',
                 FAILURE, 'regex',
                 r'''/\[\s*\\?["'`]constructor\\?["'`]\s*\]\s*\(|'''
-                r'''(?<!`)\[\s*\\?["'`]constructor\\?["'`]\s*\]\s*`/i'''
+                r'''(?<!`)\[\s*\\?["'`]constructor\\?["'`]\s*\]\s*`|'''
+                # [].filter.constructor and (() => {}).constructor are
+                # Function too.
+                r'''\.\s*constructor\s*\(|''' + tagged_call('constructor')
+                + '/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Remote module loaded by import()',
@@ -1424,17 +1483,30 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 'or consent provider', WARNING, 'regex',
                 r'''/\bcreateElement\s*\(\s*\\?["'`]script\\?["'`]\s*\)'''
                 r'''.{0,300}?(?:\.\s*src\s*=(?!=)\s*|\bsetAttribute\s*\('''
-                r'''\s*\\?["'`]src\\?["'`]\s*,\s*)(?!''' + js_to_host
+                r'''\s*\\?["'`]src\\?["'`]\s*,\s*|\bsrc\s*:\s*)(?!'''
+                + js_to_host
                 + js_removed + '(?:' + host_alternatives(script_hosts) + ')'
                 + HOST_END + r'''|\\?["'`]''' + js_lead + '(?!'
                 + js_any_scheme + '|' + js_slash + js_slash
-                + r''')[^"'`\s\\])/is'''
+                + r''')[^"'`\s\\])'''
+                # jQuery.getScript(url), also as $.getScript(url), creates
+                # the script element itself.
+                + r'''|\bgetScript\s*\(\s*'''
+                + other_host(host_alternatives(script_hosts)) + '/is'
             ),
             Pattern(
                 'Pressfence CLI', 'Frame or object loaded from a data: '
                 'URI', FAILURE, 'regex',
                 r'''/<(?:iframe|frame|embed|object)\b[^>]*\b(?:src|data)'''
                 r'''\s*=\s*\\?["']?\s*data:/i'''
+            ),
+            # A base element's address is where a browser loads every relative
+            # address of the page from, wherever on the page the element is.
+            Pattern(
+                'Pressfence CLI', 'Base address on another site', WARNING,
+                'regex',
+                r'''/<base\b[^>]*?\bhref\s*=\s*\\?["']?\s*'''
+                + other_address.format(hosts=SITE_HOSTS_PLACEHOLDER) + '/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Meta refresh to another site', WARNING,
@@ -1477,6 +1549,15 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 + site_other_host + '|'
                 + tagged_call(r'location\s*\.\s*(?:replace|assign)')
                 + site_other_host
+                # window.open(address, '_self') opens the address in place
+                # of the page, as _top and _parent do in a frame;
+                # Object.assign(location, {href: address}) sets the
+                # location's href.
+                + r'''|\bopen\s*\(\s*''' + site_other_host
+                + r'''[^"'`]*\\?["'`]\s*,\s*\\?["'`]_(?:self|top|parent)'''
+                r'''\\?["'`]|\bassign\s*\(\s*(?:(?:window|self|top|parent|'''
+                r'''document)\s*\.\s*)?location\s*,\s*\{[^}]{0,200}?\bhref'''
+                r'''\s*:\s*''' + site_other_host
                 + '/i'
             ),
             Pattern(

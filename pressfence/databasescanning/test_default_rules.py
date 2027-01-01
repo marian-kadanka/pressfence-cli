@@ -532,6 +532,103 @@ class TestDefaultRules(unittest.TestCase):
                 with self.subTest(rule=identifier, text=text):
                     self.assertIsNone(pattern.search(text))
 
+    def test_other_ways_to_the_same_effect_are_reported(self):
+        """
+        Each rule reports the other calls and elements that do what it looks
+        for, and not the look-alikes that do something else.
+        """
+        cases = {
+                'kvnbbg-eval-usage': (
+                    ["(0,eval)('a')", "(0, window.eval)('a')", "(eval)('a')",
+                     'p.then(eval)', "setTimeout(eval, 0, 'a')",
+                     'var f = eval;', "eval.call(null, 'a')",
+                     "[eval][0]('a')"],
+                    ['Avoid eval, it is slow.', 'the function (eval) is',
+                     '[eval](https://developer.mozilla.org/)', 'x == eval;',
+                     'x(medieval)', 'x(evaluate)']
+                ),
+                'kvnbbg-document-write': (
+                    ["document.writeln('<b>')"], ["document.writer('<b>')"]
+                ),
+                'pressfence-new-function': (
+                    ["Function('a')()", "window.Function('a')()"],
+                    ["function('a')", "myFunction('a')", 'Function()']
+                ),
+                'pressfence-constructor-call': (
+                    ["[].filter.constructor('a')()",
+                     "(() => {}).constructor('a')()",
+                     'x.constructor`a```'],
+                    ['this.constructor()', 'the constructor (a class)',
+                     'see `obj.constructor` here']
+                ),
+                'pressfence-websocket': (
+                    ["new window.WebSocket('wss://a.example/')"],
+                    ["new WebSocketServer('x')"]
+                ),
+                'pressfence-redirect': (
+                    ["window.open('https://other.example/', '_self')",
+                     "open('//other.example/','_top')",
+                     "window.open(\"https://other.example/\", \"_parent\")",
+                     "Object.assign(location, "
+                     "{href: 'https://other.example/'})",
+                     "Object.assign(window.location,{hash:'a',"
+                     "href:'https://other.example/'})"],
+                    ["window.open('https://other.example/', '_blank')",
+                     "window.open('https://www.example.test/', '_self')",
+                     "Object.assign(location, "
+                     "{href: 'https://www.example.test/'})",
+                     "Object.assign(opts, {href: 'https://other.example/'})"]
+                ),
+                'pressfence-script-loader': (
+                    ["jQuery.getScript('https://other.example/x.js')",
+                     "$.getScript(\"//other.example/x.js\")",
+                     "Object.assign(document.createElement('script'),"
+                     "{async:true,src:'https://other.example/x.js'})"],
+                    ["jQuery.getScript('https://www.clarity.ms/x.js')",
+                     "jQuery.getScript('/x.js')",
+                     "Object.assign(document.createElement('script'),"
+                     "{src:'https://www.clarity.ms/x.js'})"]
+                ),
+                'pressfence-untrusted-object': (
+                    ['<embed src="https://evil.example/x.html">',
+                     '<object data="https://evil.example/x.html" '
+                     'type="text/html"></object>',
+                     '<embed data-type="application/x-shockwave-flash" '
+                     'src="https://evil.example/x">',
+                     '<embed type="text/html" '
+                     'type="application/x-shockwave-flash" '
+                     'src="https://evil.example/x">'],
+                    ['<embed src="http://v.wordpress.com/a" '
+                     'type="application/x-shockwave-flash">',
+                     '<embed type=application/x-shockwave-flash '
+                     'src="https://evil.example/x">',
+                     '<object data="https://www.example.test/a.pdf"></object>',
+                     '<embed src="https://www.youtube.com/embed/x">']
+                ),
+                'pressfence-base-address': (
+                    ['<base href="https://evil.example/">',
+                     '<base target=_self href=//evil.example/>'],
+                    ['<base href="https://www.example.test/">']
+                ),
+                'pressfence-request-input-call': (
+                    ['$o = `$_GET[c]`;', 'echo `ls {$d}`; $_POST',
+                     'return `ls $d`; $_POST',
+                     "array_map('system', [$_GET['c']]);",
+                     "usort($a, 'passthru'); $x = $_REQUEST['a'];"],
+                    ['const s = `${name}`; // $_GET',
+                     'Read `$_GET` with care.',
+                     "array_map('trim', $_POST);"]
+                ),
+            }
+        for identifier, (reported, ignored) in cases.items():
+            pattern = self._pattern(identifier)
+            for text in reported:
+                with self.subTest(rule=identifier, text=text):
+                    self.assertIsNotNone(pattern.search(text))
+            for text in ignored:
+                with self.subTest(rule=identifier, text=text):
+                    self.assertIsNone(pattern.search(text))
+
     def test_tagged_calls_reported_but_not_markdown(self):
         """
         A JavaScript function called with a string in backticks instead of
