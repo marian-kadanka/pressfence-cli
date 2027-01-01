@@ -558,6 +558,9 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         ('Pressfence CLI', 'Frame or object loaded from a data: URI'): (
             'pressfence-data-uri-frame', 2, '092b7206', False
         ),
+        ('Pressfence CLI', 'Function called through a global variable'): (
+            'pressfence-global-variable-call', 1, 'ea46920b', False
+        ),
         ('Pressfence CLI', 'Function reached through constructor'): (
             'pressfence-constructor-call', 2, '3b122c26', False
         ),
@@ -595,6 +598,10 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         ('Pressfence CLI', 'Remote module loaded by import()'): (
             'pressfence-remote-import', 3, '86182038', False
         ),
+        (
+            'Pressfence CLI',
+            'Request input and a command, file or function call in one value'
+        ): ('pressfence-request-input-call', 1, 'f951b8fb', True),
         (
             'Pressfence CLI',
             'Script assembled from short hex-escaped strings'
@@ -1228,6 +1235,16 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
     # A position far off the screen: 100 or more of any length unit.
     off_screen = r'''(?:left|top|text-indent)\s*:\s*-\d{3,}(?:px|r?em|''' \
         r'''pt|pc|cm|mm|in|v(?:w|h|min|max)|ch|ex)'''
+    # What a PHP script reads from the request, each written out whole, so
+    # that the prefilter passes over a value holding none of them.
+    request_input = r'''\$_GET\b|\$_POST\b|\$_REQUEST\b|\$_COOKIE\b|''' \
+        r'''\$_FILES\b|\$_SERVER\s*\[\s*\\?["']HTTP_|php://input'''
+    # Running a command, loading or writing a file, and calling a function
+    # whose name is a value: a variable, an array element or a string.
+    dangerous_call = r'''\b(?:system|exec|shell_exec|passthru|proc_open|''' \
+        r'''popen|pcntl_exec|file_put_contents|move_uploaded_file|''' \
+        r'''call_user_func(?:_array)?)\s*\(|\b(?:include|require)''' \
+        r'''(?:_once)?\s*(?=[(\$'"])|\$\w+(?:\s*\[[^\]\n]*\])*\s*\('''
     # Zero, written as 0, 0.0 or .0, with a sign or an exponent, with or
     # without a unit.
     zero = r'(?:[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?)(?![.\d])'
@@ -1358,6 +1375,17 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'/(?:\\?\\u00(?:[46][1-9a-f]|[57][0-9a])|\\?\\u\{0*(?:'
                 r'[46][1-9a-f]|[57][0-9a])\}){6}/i'
             ),
+            # A call through an element of $GLOBALS, or through a variable
+            # the same value declares global, which is the same variable:
+            # $GLOBALS['a']($GLOBALS['b']) and global $a, $b; $a($b); call
+            # whatever function name another piece of code put there.
+            Pattern(
+                'Pressfence CLI', 'Function called through a global variable',
+                FAILURE, 'regex',
+                r'''/\$GLOBALS\s*\[[^\]\n]{1,80}\]\s*'''
+                r'''(?:\[[^\]\n]{0,40}\]\s*)*\(|\bglobal\s+[^;]*?'''
+                r'''\$([a-z_]\w*)\b[^;]*;[\s\S]*?(?<![\w$>:])\$\1\s*\(/i'''
+            ),
             # []["filter"]["constructor"]("code") reaches Function.
             Pattern(
                 'Pressfence CLI', 'Function reached through constructor',
@@ -1415,6 +1443,19 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'/document\s*\.\s*referrer[^;]{0,120}(?:google|bing|yahoo|'
                 r'yandex|'
                 r'facebook|instagram)\./i'
+            ),
+            # PHP that Code Snippets, WPCode or a loader such as
+            # eval(get_option(...)) runs needs no <?php: a value reading the
+            # request and running a command, loading or writing a file or
+            # calling a function by a name held in a variable, as
+            # $c = $_GET['c']; system($c); does. Where the input goes cannot
+            # be read from the text, so both in one value are reported.
+            Pattern(
+                'Pressfence CLI', 'Request input and a command, file or '
+                'function call in one value', WARNING, 'regex',
+                '/(?:' + request_input + r')[\s\S]*?(?:' + dangerous_call
+                + r')|(?:' + dangerous_call + r')[\s\S]*?(?:' + request_input
+                + ')/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Redirect to another site', WARNING,
@@ -1558,6 +1599,7 @@ CODE_LANGUAGES = {
         'pressfence-assembled-property-name': ('js',),
         'pressfence-clipboard-command': ('js',),
         'pressfence-constructor-call': ('js',),
+        'pressfence-global-variable-call': ('php',),
         'pressfence-hex-escaped-script': ('js',),
         'pressfence-ndsw-injector': ('js',),
         'pressfence-new-function': ('js',),
@@ -1581,6 +1623,7 @@ CODE_LANGUAGES = {
         'kvnbbg-dangerous-exec': ('php',),
         'kvnbbg-obfuscated-php-chain': ('php',),
         'kvnbbg-remote-code-loader': ('php',),
+        'pressfence-request-input-call': ('php',),
         'deep-malware-cleaner-hidden-iframe': ('css',),
         'guardian-gaze-hidden-iframe': ('css',),
         'pressfence-hidden-link': ('css',),

@@ -4,6 +4,7 @@ import time
 import unittest
 
 from ..intel.database_rules import load_database_rules, parse_database_rules
+from . import matching
 from .matching import compile_regex
 from .scanner import DEFAULT_RULES_FILE
 
@@ -473,6 +474,40 @@ class TestDefaultRules(unittest.TestCase):
                      '<iframe style="width:sign(0px)">',
                      '<iframe style="--a:0px;width:5px">']
                 ),
+                'pressfence-request-input-call': (
+                    ['if(isset($_REQUEST["cmd"])){system($_REQUEST["cmd"]);}',
+                     '$c = $_GET["c"]; system($c);',
+                     'exec($_POST["c"], $o);',
+                     'file_put_contents(ABSPATH . "x.php", $_POST["code"]);',
+                     '$f = $_GET["f"]; $f($_GET["a"]);',
+                     'call_user_func($_GET["f"], $_GET["a"]);',
+                     'include $_GET["inc"];',
+                     'move_uploaded_file($_FILES["f"]["tmp_name"], "x");',
+                     'shell_exec($_SERVER["HTTP_X_CMD"]);',
+                     'eval(file_get_contents("php://input")); $a($b);',
+                     'system /* c */ ($_COOKIE["c"]);'],
+                    ['require_once ABSPATH . "x.php"; echo $_GET["a"];',
+                     'echo esc_html($_GET["x"]);',
+                     'Include the file and read about $_GET here.',
+                     '$_SERVER["REMOTE_ADDR"]; system("ls");',
+                     'jQuery(function($){ $("a").click(); }); $_GET']
+                ),
+                'pressfence-global-variable-call': (
+                    ['$GLOBALS["a"]($GLOBALS["b"]);',
+                     "$GLOBALS['x'][3]('y');",
+                     'global $a, $b; $a($b);',
+                     'global $x;\n$y = 1;\n$x( $y );',
+                     'GLOBAL $f; $f(1);',
+                     'global $a /* c */; $a ($b);',
+                     'global $b, $a; $a($b);',
+                     'global $a; $a /* c */ ($b);'],
+                    ['global $wpdb; $wpdb->query("x");',
+                     "$GLOBALS['wp_query']->get('x');",
+                     'global $post; setup_postdata($post);',
+                     '$clean = function ($x) {}; $clean(1);',
+                     'global $a; $b($a);',
+                     'global warming costs $5; $5(']
+                ),
                 'pressfence-spam-terms': (
                     ['Buy Levitra now', 'tramadol 50mg', 'slot gacor',
                      'Judi  Online', 'replica watches', 'replica handbags',
@@ -565,6 +600,23 @@ class TestDefaultRules(unittest.TestCase):
         start = time.process_time()
         self._pattern('ishacked-obfuscated-script').search(text)
         self.assertLess(time.process_time() - start, 1)
+
+    def test_request_input_rule_in_linear_time(self):
+        """
+        A value of 20,000 calls through a variable that reads no request
+        input, words such as get and post aside, is passed over without
+        running the rule, which would search on from every call; one with
+        request input only at its start takes well under a second too.
+        """
+        rule = next(rule for rule in self.rules
+                    if rule['id'] == 'pressfence-request-input-call')
+        matching.initialize([(rule['id'], rule)], r'www\.example\.test')
+        for text in ('$a(' * 20000 + ' get post cookie',
+                     '$_GET ' + '$a' * 20000):
+            with self.subTest(text=text[:10]):
+                start = time.process_time()
+                matching.match_rows([(None, [text])])
+                self.assertLess(time.process_time() - start, 1)
 
     def test_tag_attributes_read_in_linear_time(self):
         """
