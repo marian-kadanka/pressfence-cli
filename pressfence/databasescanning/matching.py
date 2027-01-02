@@ -562,7 +562,7 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
                     # match found through several decodings, or in the
                     # stored value too, is reported once, by the first
                     # view it is found in.
-                    seen = set(stored)
+                    seen = {(start,) for start, _end in stored}
                     for view, data, text in views[column]:
                         for start, end in matcher._find_in_value(
                                     view.text, data, text
@@ -571,7 +571,9 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
                             if key in seen:
                                 continue
                             seen.add(key)
-                            stored_start, stored_end = key[:2]
+                            stored_start, stored_end = view.stored_span(
+                                    start, end
+                                )
                             decoded = None
                             if view.decodes_base64():
                                 piece_start, piece_end = view.decoded_span(

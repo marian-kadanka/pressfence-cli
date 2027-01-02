@@ -4,14 +4,16 @@ plugin turns back into live HTML or script before printing it, so that
 db-scan's rules can match the markup, and maps every match in the decoded
 text back to the stored text it came from.
 
-Two kinds of decoding apply. JSON and JavaScript escapes, tag attributes,
-the pages of iframes' srcdoc, base64 and WPBakery's raw shortcodes are
-decoded in any text value: decoding JSON escapes gives back the value as it
-was before it was stored, and JavaScript escapes as a browser reads a
+Two kinds of decoding apply. JSON and JavaScript escapes, JavaScript members
+written in brackets, tag attributes, the pages of iframes' srcdoc, the
+entities in SVG scripts, base64 and WPBakery's raw shortcodes are decoded in
+any text value: decoding JSON escapes gives back the value as it was before
+it was stored, and JavaScript escapes and members as a browser reads a
 script; a browser reads a tag's attribute values, entities decoded, before
-using them, and shows a srcdoc's page as a page of its own; base64 hides code
-from every rule that reads the stored text; and a shortcode is expanded
-wherever the text holding it is printed through do_shortcode().
+using them, shows a srcdoc's page as a page of its own, and decodes the
+entities of a script inside an SVG image; base64 hides code from every rule
+that reads the stored text; and a shortcode is expanded wherever the text
+holding it is printed through do_shortcode().
 HTML entities outside tags are decoded only in DECODED_PLACES: elsewhere such
 an entity is usually the escaped, harmless form of a text, and decoding it
 would report text a page shows rather than code it runs.
@@ -109,17 +111,19 @@ class View:
         """
         @param start Where a match starts in this view's text.
         @param end   Where it ends.
-        @return Where the match is, which two matches of one rule share when
-                they are the same match found through different decodings:
-                its stored_span(), and when a base64 decoding lies between
-                the stored value and this view, its start and end in the
-                text the nearest such decoding decoded, counted from where
-                that text starts. A match in a page of an iframe's srcdoc,
-                found through the tag attributes' decoding or without it,
-                has one position; two matches in one base64 string have
-                two.
+        @return Where the match starts, which two matches of one rule share
+                when they are the same match found through different
+                decodings, whatever text each decoding lets it run on to:
+                the start of its stored_span(), and when a base64 decoding
+                lies between the stored value and this view, its start in
+                the text the nearest such decoding decoded, counted from
+                where that text starts. A match in a page of an iframe's
+                srcdoc, found through the tag attributes' decoding or
+                without it, has one position, and so does a script tag
+                found in a stored value and in its JSON escapes decoded; two
+                matches in one base64 string have two.
         """
-        stored_start, stored_end = self.stored_span(start, end)
+        stored_start = self.stored_span(start, end)[0]
         view = self
         while view.parent is not None \
                 and view.decoding not in BASE64_DECODINGS:
@@ -127,10 +131,9 @@ class View:
                 view._to_parent(end, True)
             view = view.parent
         if view.parent is None:
-            return stored_start, stored_end
+            return (stored_start,)
         piece_start, _piece_end = view.decoded_span(start, end)
-        return stored_start, stored_end, start - piece_start, \
-            end - piece_start
+        return stored_start, start - piece_start
 
     def decodes_base64(self) -> bool:
         """
@@ -227,30 +230,59 @@ def _apply(text: str, edits: Sequence[Tuple[int, int, str]]) -> Decoded:
     return ''.join(pieces), segments
 
 
-# An escape of JSON or JavaScript that stands for one character: \\uHHHH,
-# \\u{H…} or \\xHH, after any number of escaped backslashes, which stay as
-# they are: \\\\u0041 is a backslash and the text u0041.
+# A run of escapes of a JSON or JavaScript string that each stand for the
+# one character after the backslash, as \\/ and \\", or for a control
+# character, as \\n; or one longer escape: \\uHHHH, \\u{H…}, \\xHH, an octal
+# escape such as \\150, or a backslash before a line break. Read from left
+# to right, \\\\u0041 is an escaped backslash and the text u0041.
 SCRIPT_ESCAPE = re.compile(
-        r'(?<!\\)(?:\\\\)*'
-        r'(\\(?:u([0-9a-fA-F]{4})|u\{([0-9a-fA-F]{1,6})\}|x([0-9a-fA-F]{2})))'
+        r'((?:\\[^ux0-7\r\n\u2028\u2029])+)'
+        r'|\\(?:u([0-9a-fA-F]{4})|u\{([0-9a-fA-F]{1,6})\}|x([0-9a-fA-F]{2})'
+        r'|([0-3][0-7]{0,2}|[4-7][0-7]?)|(\r\n|[\n\r\u2028\u2029])|(.))',
+        re.S
     )
+SCRIPT_SHORT_ESCAPES = str.maketrans({
+        'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t', 'v': '\v'
+    })
 
 
 def script_escapes(text: str) -> Decoded:
     """
-    Decodes every escape of SCRIPT_ESCAPE that stands for an ASCII character,
-    as json_decode() reads a JSON string and a browser a JavaScript one:
-    location='\\x2f\\x2fother.example/' goes to other.example. An escape of
-    any other character is left as it is: no rule looks for one, and the
-    escaped letters of a language in JSON would otherwise give every such
-    value a decoded copy.
+    Decodes every escape of SCRIPT_ESCAPE as json_decode() reads a JSON
+    string and a browser a JavaScript one. Elementor stores its data with
+    wp_json_encode(), which writes every / as \\/, a line break as \\n and
+    a character outside ASCII as \\uHHHH; a browser reads
+    location='\\x2f\\x2fother.example/' and location='\\150ttps://…' as
+    addresses on other.example, window['\\ev\\al'] as window['eval'], and
+    leaves out a line break after a backslash. A pair of \\u escapes of
+    UTF-16 surrogates is one character.
     """
-
-    def decode(match: re.Match) -> Optional[str]:
-        code = int(match.group(2) or match.group(3) or match.group(4), 16)
-        return chr(code) if code < 0x80 else None
-
-    return _replace(text, SCRIPT_ESCAPE, decode, 1)
+    edits: List[Tuple[int, int, str]] = []
+    append = edits.append
+    for match in SCRIPT_ESCAPE.finditer(text):
+        group = match.lastindex
+        if group == 1:
+            # The characters after the backslashes.
+            append((*match.span(),
+                    match.group()[1::2].translate(SCRIPT_SHORT_ESCAPES)))
+        elif group == 7:
+            append((*match.span(), match.group(7)))
+        elif group == 5:
+            append((*match.span(), chr(int(match.group(5), 8))))
+        elif group == 6:
+            append((*match.span(), ''))
+        else:
+            code = int(match.group(group), 16)
+            if code > 0x10FFFF:
+                continue
+            start, end = match.span()
+            if 0xDC00 <= code <= 0xDFFF and edits and edits[-1][1] == start \
+                    and len(edits[-1][2]) == 1 \
+                    and 0xD800 <= ord(edits[-1][2]) <= 0xDBFF:
+                start, _end, high = edits.pop()
+                code = 0x10000 + (ord(high) - 0xD800) * 0x400 + code - 0xDC00
+            append((start, end, chr(code)))
+    return _apply(text, edits)
 
 
 ENTITY = re.compile(
@@ -710,6 +742,46 @@ def iframe_documents(text: str) -> Decoded:
     return _apply(text, edits)
 
 
+# The opening and closing tags of an SVG image, and a script with its text.
+SVG_TAG = re.compile(r'<(/?)svg\b', re.I)
+SCRIPT_ELEMENT = re.compile(
+        r'<script\b[^>]*>(.*?)(?:</script|\Z)', re.I | re.S
+    )
+CDATA_SECTION = re.compile(r'<!\[CDATA\[.*?(?:\]\]>|\Z)', re.S)
+
+
+def svg_scripts(text: str) -> Decoded:
+    """
+    Decodes the entities in the text of every script inside an SVG image, as
+    a browser does: there a script's text is read as SVG, whose entities are
+    decoded, so <svg><script>&#101;val(…)</script></svg> runs eval(…). In an
+    HTML script, entities are text, and in a CDATA section of an SVG one too.
+    """
+    edges = [
+            (match.start(), not match.group(1))
+            for match in SVG_TAG.finditer(text)
+        ]
+    if not any(opening for _start, opening in edges):
+        return None
+    starts = [start for start, _opening in edges]
+    edits = []
+    for script in SCRIPT_ELEMENT.finditer(text):
+        # Inside an SVG image when the nearest SVG tag before it opens one.
+        index = bisect_right(starts, script.start()) - 1
+        if index < 0 or not edges[index][1]:
+            continue
+        start, end = script.span(1)
+        sections = [
+                section.span()
+                for section in CDATA_SECTION.finditer(text, start, end)
+            ] + [(end, end)]
+        for section_start, section_end in sections:
+            for entity in TAG_ENTITY.finditer(text, start, section_start):
+                edits.append((*entity.span(), html.unescape(entity.group())))
+            start = section_end
+    return _apply(text, edits)
+
+
 def _base64(data: str) -> Optional[str]:
     """
     @return The data decoded, read as UTF-8, or None when it is not base64.
@@ -728,8 +800,13 @@ def _base64(data: str) -> Optional[str]:
 
 # A run of base64 long enough to hold "<script" or "<?php" in any of the
 # three alignments of a 3-byte group, with the padding at either end: a
-# reversed string, as strrev(base64_encode()) stores it, starts with it.
-BASE64_RUN = re.compile(r'={0,2}[A-Za-z0-9+/]{20,}={0,2}')
+# reversed string, as strrev(base64_encode()) stores it, starts with it. The
+# run goes on over single line breaks, as chunk_split(base64_encode()) and
+# MIME break base64 into lines of 76 characters.
+BASE64_RUN = re.compile(
+        r'={0,2}[A-Za-z0-9+/]{20,}(?:\r?\n[A-Za-z0-9+/]+)*={0,2}'
+    )
+BASE64_LINE_BREAK = re.compile(r'\r?\n')
 
 
 def _base64_text(data: str) -> Optional[str]:
@@ -753,17 +830,62 @@ def _base64_text(data: str) -> Optional[str]:
     return decoded if unprintable * 10 <= len(decoded) else None
 
 
+def _base64_edit(
+            text: str,
+            start: int,
+            end: int
+        ) -> Optional[Tuple[int, int, str]]:
+    """
+    @param text  The text holding a run of base64 on one line.
+    @param start Where the run starts, its padding included.
+    @param end   Where it ends.
+    @return The edit replacing the run with the text it decodes to, forwards
+            or reversed, or None when it decodes to no text. A run decoded
+            forwards keeps an = before it, as in ?d=PHNjcmlwd…: only a
+            reversed run starts with its padding.
+    """
+    run = text[start:end]
+    decoded = _base64_text(run.strip('='))
+    if decoded is not None:
+        return start + len(run) - len(run.lstrip('=')), end, decoded
+    decoded = _base64_text(run[::-1].strip('='))
+    return (start, end, decoded) if decoded is not None else None
+
+
 def base64_runs(text: str) -> Decoded:
-    """Decodes every run of base64 holding text, forwards or reversed."""
-
-    def decode(match: re.Match) -> Optional[str]:
-        run = match.group()
-        decoded = _base64_text(run.strip('='))
-        if decoded is None:
-            decoded = _base64_text(run[::-1].strip('='))
-        return decoded
-
-    return _replace(text, BASE64_RUN, decode)
+    """
+    Decodes every run of base64 holding text, forwards or reversed. A run of
+    several lines is decoded as one string when every line but the last is
+    equally long and a whole number of 4-character groups, as chunk_split()
+    and MIME break it, and otherwise line by line, as strings stored one per
+    line are.
+    """
+    edits = []
+    for match in BASE64_RUN.finditer(text):
+        lines = []
+        position = match.start()
+        for line_break in BASE64_LINE_BREAK.finditer(
+                    text, match.start(), match.end()
+                ):
+            lines.append((position, line_break.start()))
+            position = line_break.end()
+        lines.append((position, match.end()))
+        if len(lines) > 1:
+            lengths = {end - start for start, end in lines[:-1]}
+            length = lengths.pop()
+            if not lengths and length % 4 == 0 \
+                    and lines[-1][1] - lines[-1][0] <= length + 2:
+                joined = ''.join(text[start:end] for start, end in lines)
+                decoded = _base64_text(joined.strip('='))
+                if decoded is not None:
+                    edits.append((match.start(), match.end(), decoded))
+                    continue
+        for start, end in lines:
+            if end - start >= 20:
+                edit = _base64_edit(text, start, end)
+                if edit is not None:
+                    edits.append(edit)
+    return _apply(text, edits)
 
 
 # WPBakery stores the code of its Raw HTML and Raw JS elements percent-encoded
@@ -831,12 +953,13 @@ def wpbakery_raw(text: str) -> Decoded:
 # matching.fold(), and the decoding) of each decoding applied to any value.
 GENERIC_DECODINGS: List[Tuple[str, Tuple[str, ...],
                               Callable[[str], Decoded]]] = [
-        ('JSON and JavaScript escapes', ('\\u', '\\x'), script_escapes),
+        ('JSON and JavaScript escapes', ('\\',), script_escapes),
         ('JavaScript members written in brackets',
          ("['", '["', '[`', '[\\', '[ ', '[/', '[\t', '[\n', '[\r', '?.'),
          js_members),
         ('tag attributes as a browser reads them', ('<',), tag_attributes),
         ('pages in an iframe\'s srcdoc', ('srcdoc',), iframe_documents),
+        ('entities in the scripts of an SVG image', ('<svg',), svg_scripts),
         # Every value: '' is in any text.
         ('base64', ('',), base64_runs),
         ('base64 and percent-encoding in [vc_raw_html] or [vc_raw_js]',

@@ -78,18 +78,31 @@ class TestDecodings(unittest.TestCase):
 
     def test_script_escapes(self):
         """
-        \\xHH, \\uHHHH and \\u{H…} are decoded where they stand for an ASCII
-        character; an escape after an escaped backslash is the backslash and
-        text, and an escape of another character is left as it is.
+        Every escape of a JSON or JavaScript string is decoded as
+        json_decode() and a browser read it: \\xHH, \\uHHHH and \\u{H…} of
+        any character, two \\u escapes of surrogates as one character, octal
+        escapes, the short escapes such as \\n, a backslash before a line
+        break, which is left out, and a backslash before any other
+        character, which is that character, as Elementor's \\/ is a slash.
+        Read from the left, \\\\u0041 is a backslash and the text u0041.
         """
-        self.assertEqual(
-                decoders.script_escapes(
-                    "'\\x2f\\x2fa.example' \\u0068\\u{74}tp \\\\u0041 "
-                    '\\\\\\u0041 \\u00e1 \\u{1F600} \\xe1'
-                )[0],
-                "'//a.example' http \\\\u0041 \\\\A \\u00e1 \\u{1F600} \\xe1"
-            )
-        self.assertIsNone(decoders.script_escapes('\\u00e1 \\\\x41'))
+        cases = [
+                ("'\\x2f\\x2fa.example' \\u0068\\u{74}tp \\\\u0041 "
+                 '\\\\\\u0041', "'//a.example' http \\u0041 \\A"),
+                ('\\u00e1 \\xe1 \\u{1F600} \\ud83d\\ude00 \\ud83d',
+                 '\u00e1 \u00e1 \U0001F600 \U0001F600 \ud83d'),
+                ("window['\\145\\166\\141\\154'] \\0 \\08 \\400 \\8",
+                 "window['eval'] \x00 \x008 \x200 8"),
+                ('[{"html":"<script>eval\\/**\\/(\\"x\\")<\\/script>"}]',
+                 '[{"html":"<script>eval/**/("x")</script>"}]'),
+                ('a\\nb\\tc\\rd\\be\\ff\\vg', 'a\nb\tc\rd\be\ff\vg'),
+                ("'\\ev\\al' 'ev\\\nal' 'a\\\r\nb' 'a\\\u2028b'",
+                 "'eval' 'eval' 'ab' 'ab'"),
+            ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.script_escapes(stored)[0], read)
+        self.assertIsNone(decoders.script_escapes('\\u{110000}'))
 
     def test_quotes_and_greater_than_signs_inside_values(self):
         """
@@ -217,7 +230,9 @@ class TestDecodings(unittest.TestCase):
         for unit in ('<meta ', '<a x="', '<a href=', '<iframe srcdoc=x ',
                      'a[/*', "a['/*", 'a?.',
                      '[vc_raw_html]',
-                     '[vc_raw_js', '<', '\\', '<a style="\\61 '):
+                     '[vc_raw_js', '<', '\\', '<a style="\\61 ',
+                     '<svg><script>', '<svg><script>&#1', '<span hidden>',
+                     '<!--', '</a', '&#1', 'a\u0430', 'a', 'A' * 76 + '\n'):
             text = unit * (2000000 // len(unit))
             for name, _triggers, decode in decoders.GENERIC_DECODINGS:
                 with self.subTest(unit=unit, decoding=name):
@@ -235,6 +250,60 @@ class TestDecodings(unittest.TestCase):
                          f'a {SCRIPT} b')
         self.assertEqual(decoders.base64_runs(f'a {data[::-1]} b')[0],
                          f'a {SCRIPT} b')
+
+    def test_base64_in_lines(self):
+        """
+        Base64 broken into lines of 76 characters, as chunk_split() writes
+        it, is decoded as one string; strings one per line, of other
+        lengths, are decoded each on its own.
+        """
+        page = '<div>' + 'x' * 36 + '</div>' + SCRIPT
+        data = base64.b64encode(page.encode()).decode()
+        lines = '\r\n'.join(data[i:i + 76] for i in range(0, len(data), 76))
+        self.assertEqual(decoders.base64_runs(f"'{lines}'")[0], f"'{page}'")
+        # 28 and 32 characters, without padding, which would end a run.
+        first = base64.b64encode(b'<script>a()</script>;').decode()
+        second = base64.b64encode(b'<script>bcdef()</script>').decode()
+        self.assertEqual(
+                decoders.base64_runs(f'{first}\n{second}')[0],
+                '<script>a()</script>;\n<script>bcdef()</script>'
+            )
+
+    def test_equals_sign_before_base64_kept(self):
+        """
+        An = before base64 decoded forwards, as in a query string, is kept,
+        so base64 inside the decoded text is decoded in turn on its own.
+        """
+        inner = base64.b64encode(SCRIPT.encode()).decode()
+        outer = base64.b64encode(inner.encode()).decode()
+        self.assertEqual(decoders.base64_runs(f'?d={outer};')[0],
+                         f'?d={inner};')
+        self.assertEqual(decoders.base64_runs(f'?d={inner};')[0],
+                         f'?d={SCRIPT};')
+
+    def test_entities_in_svg_scripts(self):
+        """
+        Entities in the text of a script inside an SVG image are decoded,
+        numeric ones also without their semicolon, as a browser decodes them
+        there; in an HTML script, after the image's end and in a CDATA
+        section they are text.
+        """
+        cases = [
+                ("<svg><script>&#101;val('x')</script></svg>",
+                 "<svg><script>eval('x')</script></svg>"),
+                ('<SVG viewBox="0 0 1 1"><g><SCRIPT>&#x65val(1)</SCRIPT>',
+                 '<SVG viewBox="0 0 1 1"><g><SCRIPT>eval(1)</SCRIPT>'),
+                ('<svg><script><![CDATA[&#101;]]>&#101;</script></svg>',
+                 '<svg><script><![CDATA[&#101;]]>e</script></svg>'),
+            ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.svg_scripts(stored)[0], read)
+        for stored in ('<script>&#101;val(1)</script>',
+                       '<svg></svg><script>&#101;val(1)</script>',
+                       '<svg><text>&#101;</text></svg>'):
+            with self.subTest(stored=stored):
+                self.assertIsNone(decoders.svg_scripts(stored))
 
     def test_base64_of_binary_data_left_alone(self):
         """
@@ -447,25 +516,25 @@ class TestMatchRows(unittest.TestCase):
 
     def test_srcdoc_page_matched_at_its_attribute(self):
         """
-        A script in an iframe's srcdoc page is matched once, at the srcdoc
-        value it was decoded from, though the tag attributes' decoding finds
-        it too before the page's own decoding; the same decoding also finds
-        <script at &lt;script alone, another stored position.
+        A script in an iframe's srcdoc page is matched once: the tag
+        attributes' decoding finds <script at &lt;script, and the page's own
+        decoding finds the same tag, which starts at the same stored text.
         """
         stored = '<iframe srcdoc="&lt;script&gt;x()&lt;/script&gt;">'
         self.assertEqual(
                 [match[:5] for match in matching.match_rows(
                     [(None, [stored])]
                 )[0]],
-                [(1, 0, 16, 26, 'tag attributes as a browser reads them'),
-                 (1, 0, 16, 48, "pages in an iframe's srcdoc")]
+                [(1, 0, 16, 26, 'tag attributes as a browser reads them')]
             )
 
     def test_match_found_by_two_decodings_once(self):
         """
         A match the stored value holds, which a decoding of an entity inside
-        it finds again, is one match; so is a match inside one position of a
-        base64 string found through two chains of decodings after it.
+        it finds again, is one match; so is a match at one position of a
+        base64 string found through two chains of decodings after it, and a
+        script tag found in a stored value and in its JSON escapes decoded,
+        where the match runs on past the escape.
         """
         matching.initialize(
                 [(1, {'kind': 'regex', 'pattern': '<a[^>]*>', 'flags': 'i'})],
@@ -482,10 +551,14 @@ class TestMatchRows(unittest.TestCase):
                     [(None, [stored])]
                 )[0]],
                 [('base64, tag attributes as a browser reads them',
-                  (decoded.replace('&lt;', '<'), 16, 23)),
-                 ("base64, pages in an iframe's srcdoc",
-                  ('<script>x()</script>', 0, 7))]
+                  (decoded.replace('&lt;', '<'), 16, 23))]
             )
+        matching.initialize([(1, {
+                'kind': 'regex', 'pattern': r'<script>\s*\S', 'flags': 'i'
+            })], '(?!)')
+        stored = '{"html":"<script>\\n  x()<\\/script>"}'
+        self.assertEqual(matching.match_rows([(None, [stored])]),
+                         [[(1, 0, 9, 18, None, None, None)]])
 
     def test_base64_piece_decoded(self):
         """
