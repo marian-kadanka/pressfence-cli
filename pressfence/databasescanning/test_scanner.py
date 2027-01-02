@@ -819,7 +819,7 @@ class TestDefaultRules(SiteTestCase):
                 'Function reached through constructor':
                 'Failure: Function reached through constructor',
                 'remote module imported':
-                'Warning: Remote module loaded by import()',
+                'Warning: Remote module loaded by import',
                 'eval() in the middle of stored code':
                 'Warning: Potential eval execution',
                 'packed script': 'Failure: db_script_obfuscated',

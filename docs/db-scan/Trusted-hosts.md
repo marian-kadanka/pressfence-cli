@@ -1,6 +1,6 @@
 ## Reviewing the hosts db-scan trusts
 
-Three rules of `db-scan` report code that loads from another domain: `ishacked-untrusted-script` (a `<script src>` tag or `import()`), `pressfence-script-loader` (code that creates a script element) and `ishacked-untrusted-iframe` (an iframe). Each lets through the scanned site's own hosts and a list of trusted hosts, as [Trusted hosts](README.md#how-db-scan-works) describes. This is how those lists are built, the criteria a host has to meet, and the procedure for checking and adding one.
+Four rules of `db-scan` report code that loads from another domain: `ishacked-untrusted-script` (a `<script src>` tag, or the `href` of a script in an SVG image), `pressfence-remote-import` (`import()`, an `import` statement or `export … from`), `pressfence-script-loader` (code that creates a script element) and `ishacked-untrusted-iframe` (an iframe). Each lets through the scanned site's own hosts and a list of trusted hosts, as [Trusted hosts](README.md#how-db-scan-works) describes. This is how those lists are built, the criteria a host has to meet, and the procedure for checking and adding one.
 
 - [Where the lists come from](#where-the-lists-come-from)
 - [Criteria](#criteria)

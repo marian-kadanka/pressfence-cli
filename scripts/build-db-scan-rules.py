@@ -33,7 +33,7 @@ import zipfile
 import zlib
 from collections import Counter
 from functools import lru_cache
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
 try:
     from re import _parser as regex_parser, _constants as regex_constants
@@ -175,6 +175,17 @@ def _first_attribute(name: str, value: str) -> str:
         + ')'
 
 
+def _has_attribute(name: str) -> str:
+    """
+    @param name An attribute's name.
+    @return A lookahead, read from just after a tag's name, that the tag has
+            an attribute of that name, with a value or without one, as the
+            hidden attribute is usually written.
+    """
+    return '(?=(?:' + _attribute('(?!' + name + '{end})', r'[\s]') \
+        + r')*[\s/]*' + name + f'(?!{_NAME_CHAR})' + ')'
+
+
 def _quoted(content: str) -> str:
     """
     @param content A value without its quotes, as a regular expression in
@@ -273,21 +284,21 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'malicious code.'
         ): ('exploit-scanner-str-rot13', 2, '4fd87a67', True),
         ('Exploit Scanner', 'Possible database table deletion'): (
-            'exploit-scanner-drop-table', 2, '2254860b', True
+            'exploit-scanner-drop-table', 2, 'aeca5f9c', True
         ),
         ('Exploit Scanner', 'Possible output of restricted variables'): (
-            'exploit-scanner-request-variable-output', 2, 'e4dfea74', True
+            'exploit-scanner-request-variable-output', 2, 'bfabffaa', True
         ),
         (
             'Exploit Scanner',
             'Tells a hacker what operating system your server is '
             'running'
-        ): ('exploit-scanner-uname', 2, '80f99140', True),
+        ): ('exploit-scanner-uname', 2, '6e40c8e5', True),
         (
             'Exploit Scanner',
             'The e modifier in preg_replace can be used to execute '
             'malicious code'
-        ): ('exploit-scanner-preg-replace-e', 2, '0ef3daf7', False),
+        ): ('exploit-scanner-preg-replace-e', 2, 'd5facebb', False),
         (
             'Exploit Scanner',
             'This may be a script used by hackers to get control of '
@@ -297,33 +308,33 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'Exploit Scanner',
             'Used by malicious scripts to decode previously obscured '
             'data/programs'
-        ): ('exploit-scanner-base64-decode', 2, '04e9b186', True),
+        ): ('exploit-scanner-base64-decode', 2, '8a4d73fb', True),
         ('Guardian Gaze', 'Compressed Payload Execution'): (
-            'guardian-gaze-compressed-payload', 2, '4138860d', False
+            'guardian-gaze-compressed-payload', 2, 'e1b39d7a', False
         ),
         ('Guardian Gaze', 'Hidden Iframe'): (
             'guardian-gaze-hidden-iframe', 2, '61000403', False
         ),
         ('Guardian Gaze', 'Inline Event XSS'): (
-            'guardian-gaze-inline-event-xss', 2, '4d34a661', True
+            'guardian-gaze-inline-event-xss', 2, '4635db2d', True
         ),
         ('Guardian Gaze', 'JavaScript URI XSS'): (
             'guardian-gaze-javascript-uri-xss', 2, 'e6440d60', True
         ),
         ('Guardian Gaze', 'Obfuscated Character Payload'): (
-            'guardian-gaze-chr-payload', 2, 'b55bb50a', False
+            'guardian-gaze-chr-payload', 2, '37efdf46', False
         ),
         ('Guardian Gaze', 'PHP Backdoor Injection'): (
-            'guardian-gaze-php-backdoor', 2, 'be51c50c', False
+            'guardian-gaze-php-backdoor', 2, '47fa53a9', False
         ),
         ('Guardian Gaze', 'SEO Spam'): (
             'guardian-gaze-seo-spam', 2, 'c5139f5d', True
         ),
         ('Guardian Gaze', 'Shell Command With User Input'): (
-            'guardian-gaze-shell-command-user-input', 2, '756cce5f', False
+            'guardian-gaze-shell-command-user-input', 2, '658e8463', False
         ),
         ('Guardian Gaze', 'Suspicious Hex Encoding'): (
-            'guardian-gaze-hex-encoding', 2, '5d540206', True
+            'guardian-gaze-hex-encoding', 2, '6e3e4cff', True
         ),
         (
             'IsHacked',
@@ -337,27 +348,27 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'ishacked-obfuscated-script', 2, 'ccf87173', True
         ),
         ('IsHacked', 'PHP or encoded code stored in the database'): (
-            'ishacked-php-or-encoded-code', 2, '5d25299d', True
+            'ishacked-php-or-encoded-code', 2, '79405048', True
         ),
         (
             'IsHacked',
             'Script loaded from a domain that is not a trusted embed,'
             ' analytics or consent provider'
-        ): ('ishacked-untrusted-script', 3, '6f92d39c', True),
+        ): ('ishacked-untrusted-script', 3, '5b2fb55b', True),
         ('Kvnbbg/wp-malware-scanner', 'dangerous_exec'): (
-            'kvnbbg-dangerous-exec', 2, '5f9be8b8', True
+            'kvnbbg-dangerous-exec', 2, '467eccd4', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'document_write'): (
             'kvnbbg-document-write', 2, '64a117e8', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'eval_usage'): (
-            'kvnbbg-eval-usage', 2, '7fa8870b', True
+            'kvnbbg-eval-usage', 2, 'a21523ac', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'obfuscated_php_chain'): (
-            'kvnbbg-obfuscated-php-chain', 2, '01abfb54', True
+            'kvnbbg-obfuscated-php-chain', 2, '8945f52c', True
         ),
         ('Kvnbbg/wp-malware-scanner', 'remote_code_loader'): (
-            'kvnbbg-remote-code-loader', 2, '54b443ba', True
+            'kvnbbg-remote-code-loader', 2, '37158eb2', True
         ),
         ('Linux Malware Detect', 'js.downloader.email-phishing.148'): (
             'maldet-js-downloader-email-phishing-148', 2, 'e7ab8840', False
@@ -548,7 +559,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         (
             'Pressfence CLI',
             'Code acting only on visitors from search engines'
-        ): ('pressfence-search-engine-visitors-only', 2, 'd5af2871', False),
+        ): ('pressfence-search-engine-visitors-only', 2, '1ec57bcc', False),
         ('Pressfence CLI', 'Code run through javascript-obfuscator'): (
             'pressfence-javascript-obfuscator', 2, 'b56eab56', False
         ),
@@ -556,19 +567,22 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-new-function', 2, '06d85a49', True
         ),
         ('Pressfence CLI', 'Command copied to the clipboard'): (
-            'pressfence-clipboard-command', 2, '626cac82', False
+            'pressfence-clipboard-command', 2, '06532e3f', False
         ),
         ('Pressfence CLI', 'Frame or object loaded from a data: URI'): (
             'pressfence-data-uri-frame', 2, '092b7206', False
         ),
+        ('Pressfence CLI', 'Iframe hidden by other means'): (
+            'pressfence-hidden-iframe', 1, '479a954e', False
+        ),
         ('Pressfence CLI', 'Function called through a global variable'): (
-            'pressfence-global-variable-call', 1, 'ea46920b', False
+            'pressfence-global-variable-call', 1, '5827022b', False
         ),
         ('Pressfence CLI', 'Function reached through constructor'): (
             'pressfence-constructor-call', 2, '71e681c9', False
         ),
         ('Pressfence CLI', 'Hidden or off-screen link'): (
-            'pressfence-hidden-link', 2, '09e23cc5', False
+            'pressfence-hidden-link', 2, 'deabe201', False
         ),
         (
             'Pressfence CLI',
@@ -577,12 +591,12 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
         (
             'Pressfence CLI',
             'Links in an element hidden by size or opacity'
-        ): ('pressfence-links-hidden-by-size', 2, '4d7bbe7d', False),
+        ): ('pressfence-links-hidden-by-size', 2, '91287488', False),
         ('Pressfence CLI', 'Meta refresh to another site'): (
             'pressfence-meta-refresh', 2, 'cab48e82', False
         ),
         ('Pressfence CLI', 'NDSW or NDSJ injector'): (
-            'pressfence-ndsw-injector', 2, 'c2e6eb65', False
+            'pressfence-ndsw-injector', 2, '2e736c72', False
         ),
         (
             'Pressfence CLI',
@@ -604,15 +618,15 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-assembled-property-name', 2, '66eca029', False
         ),
         ('Pressfence CLI', 'Redirect to another site'): (
-            'pressfence-redirect', 2, '77ac476f', False
+            'pressfence-redirect', 2, 'ab6b43a1', False
         ),
-        ('Pressfence CLI', 'Remote module loaded by import()'): (
-            'pressfence-remote-import', 3, '86182038', False
+        ('Pressfence CLI', 'Remote module loaded by import'): (
+            'pressfence-remote-import', 3, '7e0af021', False
         ),
         (
             'Pressfence CLI',
             'Request input and a command, file or function call in one value'
-        ): ('pressfence-request-input-call', 1, 'f34189d7', True),
+        ): ('pressfence-request-input-call', 1, 'f6ad276b', True),
         (
             'Pressfence CLI',
             'Script assembled from short hex-escaped strings'
@@ -864,7 +878,7 @@ def deep_malware_cleaner() -> List[Pattern]:
 
 # The event handlers a browser runs with no action of the visitor's, given
 # markup that sets the event off, each seen running in Chromium, Firefox or
-# WebKit.
+# WebKit: on the page, or when the visitor leaves it or loads it again.
 RUN_BY_THEMSELVES = '|'.join([
         'onerror', 'onload', 'onloadstart', 'onloadedmetadata', 'onloadeddata',
         'oncanplay', 'oncanplaythrough', 'ondurationchange', 'onprogress',
@@ -875,7 +889,8 @@ RUN_BY_THEMSELVES = '|'.join([
         'ontransitionrun', 'ontransitionstart', 'ontransitionend',
         'onwebkittransitionend', 'onpageshow',
         'oncontentvisibilityautostatechange', 'onselectionchange', 'onbegin',
-        'onend', 'onrepeat'
+        'onend', 'onrepeat', 'oncuechange', 'onscrollsnapchange',
+        'onpagereveal', 'onpagehide', 'onunload', 'onbeforeunload'
     ])
 
 
@@ -986,6 +1001,23 @@ def guardian_gaze() -> List[Pattern]:
                         r'cheap\s+pills)\b/i',
                         'Guardian Gaze'
                     )
+            if php_string(name) == 'Obfuscated Character Payload':
+                # PHP reads an integer written in hexadecimal, octal or
+                # binary too, as in chr(0x73), chr(0163) and chr(0o163).
+                value = rewrite(
+                        value, r'/(?:chr\s*\(\s*\d+\s*\)\s*\.?\s*){5,}/i',
+                        r'/(?:chr\s*\(\s*(?:0x[0-9a-f_]+|0b[01_]+|0o?[0-7_]+|'
+                        r'[1-9][0-9_]*|0)\s*\)\s*\.?\s*){5,}/i',
+                        'Guardian Gaze'
+                    )
+            if php_string(name) == 'Suspicious Hex Encoding':
+                # PHP and JavaScript read octal escapes in a string too, as
+                # "\163\171\163\164\145\155" for "system".
+                value = rewrite(
+                        value, r'/(?:\\x[0-9a-fA-F]{2}){6,}/',
+                        r'/(?:\\x[0-9a-fA-F]{2}|\\[0-7]{2,3}){6,}/',
+                        'Guardian Gaze'
+                    )
             patterns.append(Pattern(
                     'Guardian Gaze', php_string(name), severity, 'regex',
                     value, shown_text=php_string(name) == 'SEO Spam'
@@ -1038,7 +1070,10 @@ def exploit_scanner() -> List[Pattern]:
         if description == 'Possible output of restricted variables':
             # As published, "print" also starts inside words such as
             # "footprint", and the match may run across the whole value.
-            value = r'/(?:\b(?:echo|print)\b|<\?=)[^;]{0,200}?' \
+            # print_r(), var_dump(), printf() and the message of die() or
+            # exit print a value too.
+            value = r'/(?:\b(?:echo|print|print_r|printf|vprintf|var_dump|' \
+                r'var_export|die|exit)\b|<\?=)[^;]{0,200}?' \
                 r'(?:\$GLOBALS|\$_SERVER|\$_GET|\$_REQUEST|\$_POST)/i'
         if description == 'Possible database table deletion':
             # As published, "drop" may be any later text in any case, such
@@ -1053,6 +1088,9 @@ def exploit_scanner() -> List[Pattern]:
             # Functions and a command that legitimate code and articles
             # about PHP or security name too.
             severity = WARNING
+        if value == '/uname -a/i':
+            # A shell reads any run of spaces between the words as one.
+            value = r'/uname\s+-a/i'
         patterns.append(Pattern(
                 'Exploit Scanner', description, severity,
                 'regex' if value.startswith('/') else 'text', value
@@ -1213,10 +1251,14 @@ def ishacked() -> Tuple[List[Pattern], List[str]]:
             Pattern(
                 'IsHacked', 'Obfuscated script', FAILURE, 'regex', obfuscated
             ),
+            # A script inside an SVG image loads the address in its href or
+            # xlink:href.
             Pattern(
                 'IsHacked', 'Script loaded from a domain that is not a '
                 'trusted embed, analytics or consent provider', WARNING,
-                'regex', unknown_source.format(
+                'regex', unknown_source.replace(
+                    r'\bsrc', r'\b(?:src|href)'
+                ).format(
                     tag='script', hosts=host_alternatives(script_hosts),
                     paths=''
                 )
@@ -1297,15 +1339,26 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
     off_screen = r'''(?:left|top|text-indent)\s*:\s*-\d{3,}(?:px|r?em|''' \
         r'''pt|pc|cm|mm|in|v(?:w|h|min|max)|ch|ex)'''
     # What a PHP script reads from the request, each written out whole, so
-    # that the prefilter passes over a value holding none of them.
-    request_input = r'''\$_GET\b|\$_POST\b|\$_REQUEST\b|\$_COOKIE\b|''' \
-        r'''\$_FILES\b|\$_SERVER\s*\[\s*\\?["']HTTP_|php://input'''
+    # that the prefilter passes over a value holding none of them: the
+    # superglobals, also reached as ${'_GET'} and $GLOBALS['_GET'], the
+    # request headers, the address and login as $_SERVER holds them,
+    # filter_input(), and the request's body.
+    request_input = '|'.join(
+            rf'''\$_{name}\b|\$\{{\s*\\?["']_{name}\\?["']\s*\}}|'''
+            rf'''\$GLOBALS\s*\[\s*\\?["']_{name}\\?["']'''
+            for name in ('GET', 'POST', 'REQUEST', 'COOKIE', 'FILES')
+        ) + r'''|\$_SERVER\s*\[\s*\\?["'](?:HTTP_|(?:QUERY_STRING|''' \
+        r'''REQUEST_URI|PATH_INFO|ORIG_PATH_INFO|PHP_SELF|PHP_AUTH_USER|''' \
+        r'''PHP_AUTH_PW)\b)|\b(?:getallheaders|apache_request_headers)''' \
+        r'''\s*\(\s*\)|\bfilter_input(?:_array)?\s*\(\s*INPUT_(?:GET|POST|''' \
+        r'''COOKIE|SERVER)\b|php://input'''
     # Running a command, loading or writing a file, and calling a function
     # whose name is a value: a variable, an array element or a string. A
     # command also runs as a string in backticks, which PHP's backtick
     # operator runs, and as a function name that array_map() and the like
-    # call.
-    dangerous_call = r'''\b(?:system|exec|shell_exec|passthru|proc_open|''' \
+    # call. An uploaded file is also saved by copy($_FILES[…]…).
+    dangerous_call = r'''\bcopy\s*\((?=\s*\$_FILES\b)|''' \
+        r'''\b(?:system|exec|shell_exec|passthru|proc_open|fwrite|fputs|''' \
         r'''popen|pcntl_exec|file_put_contents|move_uploaded_file|''' \
         r'''call_user_func(?:_array)?)\s*\(|\b(?:include|require)''' \
         r'''(?:_once)?\s*(?=[(\$'"])|\$\w+(?:\s*\[[^\]\n]*\])*\s*\(|''' \
@@ -1318,9 +1371,156 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
         r'''preg_replace_callback(?:_array)?)\s*\([^;]{0,200}?\\?["']''' \
         r'''(?:system|exec|shell_exec|passthru|proc_open|popen|''' \
         r'''pcntl_exec|assert|file_put_contents)\\?["']'''
+    # The name of a search engine or social network, ending in its domain's
+    # dot, escaped in a regular expression or not, in a | between
+    # alternatives or in a quote.
+    search_engine = r'''(?:google|bing|yahoo|yandex|facebook|instagram)''' \
+        r'''(?:\\?\.|\||\\?["'`])'''
+    # A command a fake captcha has the visitor run, and the call copying a
+    # text field's selected text to the clipboard.
+    clipboard_command = r'''(?:powershell|mshta|cmd(?:\.exe)?\s+\/c|''' \
+        r'''\bcurl\s|\bwget\s|bash\s+-c|\biex\b|invoke-)'''
+    copy_command = r'''\bexecCommand\s*\(\s*\\?["'`]copy\\?["'`]'''
     # Zero, written as 0, 0.0 or .0, with a sign or an exponent, with or
     # without a unit.
     zero = r'(?:[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?)(?![.\d])'
+    # CSS that leaves an element on the page and shows nothing of it: a
+    # position far off the screen, also by translate(), visibility:collapse,
+    # a scale of 0, or a clip to nothing, as clip-path:inset(50%) and
+    # clip:rect(0,0,0,0) are.
+    gone = r'''visibility\s*:\s*collapse|''' + off_screen \
+        + r'''|translate(?:[xy]|3d)?\(\s*(?:[^,)]*,\s*)?-\d{3,}(?:px|r?em|''' \
+        r'''pt|pc|cm|mm|in|v(?:w|h|min|max)|ch|ex)|\bscale(?:[xy]|3d)?\(''' \
+        r'''\s*''' + zero + r'''|\bscale\s*:\s*''' + zero \
+        + r'''|clip-path\s*:\s*(?:inset\(\s*(?:[5-9]\d|[1-9]\d{2,})''' \
+        r'''(?:\.\d*)?%|circle\(\s*''' + zero + r''')|\bclip\s*:\s*rect\(''' \
+        r'''\s*(?:[01](?:px)?\s*,?\s*){4}\)'''
+    hiding = r'''display\s*:\s*none|visibility\s*:\s*hidden|''' + gone
+    # A width or height of one pixel or less, in an attribute.
+    one_pixel = r'''\\?["']?(?:0*1(?:\.0*)?|0*\.\d+)(?:px)?\\?["']?''' \
+        r'''(?![^\s>])'''
+    # An iframe, but for one of WordPress's embeds, which WordPress hides
+    # until its page has loaded.
+    iframe = r'<iframe\b(?!' + WORDPRESS_EMBED + ')'
+
+    def hidden_by_class(
+                target: str,
+                css: str,
+                suffix: str = '',
+                inner: Optional[str] = None
+            ) -> str:
+        """
+        @param target The start of the element's opening tag, such as <a\\b.
+        @param css    The declarations that hide an element.
+        @param suffix Ends the names of the groups, for a second use of the
+                      rule's alternatives in one pattern.
+        @param inner  The start of the element's opening tag where it is
+                      inside the element carrying the class or ID; None for
+                      target.
+        @return The element, or an element up to three opening tags before
+                it, carrying a class or ID that a <style> element's rule
+                hides, within 2,000 characters before or after it, as in
+                <style>.q{display:none}</style><a class="q" href="…">.
+        """
+        inner = target if inner is None else inner
+        declarations = r'''\s*(?:,[^{}<]*)?\{[^}<]*?(?:''' + css + ')'
+        parts = []
+        for kind, mark in (('class', r'\.'), ('id', '#')):
+
+            def carried(name: str) -> str:
+                if kind == 'class':
+                    return r'''\bclass\s*=\s*\\?["']?(?:[^"'>]*?\s)?''' \
+                        + name + r'(?![\w-])'
+                return r'''\bid\s*=\s*\\?["']?''' + name + r'(?![\w-])'
+
+            style = r'<style\b[^>]*>[^<]*?' + mark
+            between = r'[^>]*>\s*(?:<[^/>][^>]*>\s*){0,3}'
+            hidden = f'(?P={kind}_hidden{suffix})'
+            parts += [
+                    style + rf'(?P<{kind}_hidden{suffix}>[\w-]+)'
+                    + declarations + r'[\s\S]{0,2000}?(?:' + target
+                    + '[^>]*?' + carried(hidden) + r'|<[a-z][^\s/>]*[^>]*?'
+                    + carried(hidden) + between + inner + ')',
+                    target + '[^>]*?'
+                    + carried(rf'(?P<{kind}_own{suffix}>[\w-]+)')
+                    + r'[\s\S]{0,2000}?' + style + f'(?P={kind}_own{suffix})'
+                    + r'(?![\w-])' + declarations,
+                    r'<[a-z][^\s/>]*[^>]*?'
+                    + carried(rf'(?P<{kind}_around{suffix}>[\w-]+)')
+                    + between + inner + r'[\s\S]{0,2000}?' + style
+                    + f'(?P={kind}_around{suffix})' + r'(?![\w-])'
+                    + declarations
+                ]
+        return '|'.join(parts)
+
+    # A link hidden by its own style, hidden attribute or class whose first
+    # href a browser reads as a fragment of the page itself, such as
+    # Elementor's popup trigger <a href="#elementor-action…"
+    # style="opacity: 0"></a>, goes nowhere, and a search engine counts no
+    # link in it: it is not reported. A browser drops spaces and control
+    # characters before the #, but no other character, and reads the first
+    # href of a tag; in an SVG image's link href wins over xlink:href. The
+    # link has to close before any other link starts, as in SVG a link
+    # inside it is hidden with it; in JSON its closing tag is <\\/a>. An
+    # entity such as &#35; is read as it is stored, and a link inside a
+    # hidden element is reported whatever its address, so that a link to a
+    # fragment cannot hide the links after it.
+    # A <base href> on another site makes #x an address there: the link is
+    # reported when a <base> follows it in the value, and by the rule's
+    # second alternatives after one.
+    same_page = _first_attribute('href', r'''(?:\\?["'])?[\x00-\x20]*#''')
+    link_elsewhere = r'<a\b(?!' + same_page \
+        + r'(?![\s\S]*<base\b)[^>]*>(?:(?!<\\?/?a\b)[\s\S])*<\\?/a\b)'
+
+    def leaving_out_fragments(forms: Callable[[str, str], str]) -> str:
+        """
+        @param forms Gives a link rule's alternatives from the start of the
+                     tag of a link hidden by its own properties, and a suffix
+                     for the names of the alternatives' groups.
+        @return The alternatives with a link to a fragment of the page left
+                out where the link hides itself, unless a <base href> stands
+                before it in the value.
+        """
+        return forms(link_elsewhere, '') + r'|<base\b' \
+            + _has_attribute('href') + r'[\s\S]*?(?:' \
+            + forms(r'<a\b', '_based') + ')'
+
+    def hidden_link(link: str, suffix: str) -> str:
+        """
+        @param link   The start of the tag of a link hidden by its own
+                      properties that the rule reports.
+        @param suffix Ends the names of the groups hidden_by_class() adds.
+        @return A link hidden by its style or the hidden attribute, or inside
+                an element hidden so, or by a class or ID a <style> element
+                in the same value hides.
+        """
+        return link + r'''[^>]*\bstyle\s*=\s*\\?["'][^"'>]*(?:''' + hiding \
+            + r''')|\bstyle\s*=\s*\\?["'][^"'>]*(?:''' + hiding \
+            + r''')[^>]*>\s*(?:<[^>]+>\s*){0,3}<a\b|''' + link \
+            + _has_attribute('hidden') + r'|<[a-z][^\s/>]*' \
+            + _has_attribute('hidden') \
+            + r'[^>]*>\s*(?:<[^/>][^>]*>\s*){0,3}<a\b|' \
+            + hidden_by_class(link, hiding + r'''|(?:font-size|opacity)'''
+                              r'''\s*:\s*''' + zero, suffix, r'<a\b')
+
+    def link_hidden_by_size(link: str, _suffix: str) -> str:
+        """
+        @param link    The start of the tag of a link hidden by its own
+                       properties that the rule reports.
+        @param _suffix Unused: the rule has no named groups.
+        @return A link in an element whose font size or opacity is 0, or
+                whose height or width is 0 with its overflow hidden, or a
+                link whose own font size or opacity is 0.
+        """
+        return r'''\bstyle\s*=\s*\\?["'](?:[^"'>]*(?:font-size|opacity)''' \
+            r'''\s*:\s*''' + zero + r'''|(?=[^"'>]*overflow(?:-y)?\s*:''' \
+            r'''\s*(?:hidden|clip))[^"'>]*(?<![\w-])(?:max-)?height\s*:''' \
+            r'''\s*''' + zero + r'''|(?=[^"'>]*overflow(?:-x)?\s*:\s*''' \
+            r'''(?:hidden|clip))[^"'>]*(?<![\w-])(?:max-)?width\s*:''' \
+            r'''\s*''' + zero + r''')[^>]*>\s*(?:<[^>]+>\s*){0,3}<a\b|''' \
+            + link + r'''[^>]*\bstyle\s*=\s*\\?["'][^"'>]*(?:font-size|''' \
+            r'''opacity)\s*:\s*''' + zero
+
     # PHP functions that malware reads back from an option to call them;
     # names that are also English words, such as system and exec, are left
     # out, as settings and image keywords store those as plain words.
@@ -1379,18 +1579,42 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'''(?:-webkit-|-moz-)?(?:calc|min|max|clamp|round|mod|rem|'''
                 r'''abs|hypot|var)\(/i'''
             ),
+            # A link hidden by its style or the hidden attribute, or inside
+            # an element hidden so, or by a class or ID a <style> element in
+            # the same value hides.
             Pattern(
                 'Pressfence CLI', 'Hidden or off-screen link', WARNING,
-                'regex',
-                r'''/<a\b[^>]*\bstyle\s*=\s*\\?["'][^"'>]*(?:display\s*:'''
-                r'''\s*none|visibility\s*:\s*hidden|''' + off_screen
-                + r''')|\bstyle\s*=\s*\\?["'][^"'>]*(?:display\s*:\s*none|'''
-                r'''visibility\s*:\s*hidden|''' + off_screen
-                + r''')[^>]*>\s*(?:<[^>]+>\s*){0,3}<a\b/i'''
+                'regex', '/' + leaving_out_fragments(hidden_link) + '/i'
             ),
+            # An iframe hidden by more than its size, visibility or display,
+            # which the collections' rules read: by the hidden attribute, a
+            # width or height of 1, its opacity, a position off the screen,
+            # a scale of 0 or a clip to nothing, inside an element hidden so,
+            # or by a class or ID a <style> element in the same value hides.
+            # The page it loads runs unseen: a drive-by download, a miner,
+            # an ad or affiliate page, or a page a click is lured onto.
+            Pattern(
+                'Pressfence CLI', 'Iframe hidden by other means', FAILURE,
+                'regex',
+                '/' + iframe + '(?:' + _has_attribute('hidden') + '|'
+                + _first_attribute('width', one_pixel) + '|'
+                + _first_attribute('height', one_pixel)
+                + r'''|[^>]*?\bstyle\s*=\s*\\?["'][^"'>]*(?:opacity\s*:\s*'''
+                + zero + '|' + gone + r'''))|<[a-z][^\s/>]*(?:'''
+                + _has_attribute('hidden')
+                + r'''|[^>]*?\bstyle\s*=\s*\\?["'][^"'>]*(?:opacity\s*:'''
+                r'''\s*''' + zero + '|' + hiding
+                + r'''))[^>]*>\s*(?:<[^/>][^>]*>\s*){0,3}''' + iframe + '|'
+                + hidden_by_class(iframe, r'''opacity\s*:\s*''' + zero + '|'
+                                  + hiding) + '/i'
+            ),
+            # The check written with ==, with void 0 or with typeof runs
+            # the same.
             Pattern(
                 'Pressfence CLI', 'NDSW or NDSJ injector', FAILURE,
-                'regex', r'/\bnds[jwx]\s*===\s*undefined/i'
+                'regex', r'''/\bnds[jwx]\s*===?\s*(?:undefined\b|void\s*\(?'''
+                r'''\s*0\b)|\btypeof\s*\(?\s*nds[jwx]\s*\)?\s*===?\s*\\?'''
+                r'''["'`]undefined\\?["'`]/i'''
             ),
             # String['from'+'Char'+'Code'], window['ev'+'al'].
             Pattern(
@@ -1430,16 +1654,21 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'''/<script\b[^>]*\bsrc\s*=\s*\\?["']?\s*data:/i'''
             ),
             # Fake captchas that have the visitor paste a command into the
-            # Windows Run box or a terminal (ClickFix).
+            # Windows Run box or a terminal (ClickFix). The command may be
+            # given to navigator.clipboard.writeText() or kept in a variable
+            # before it, as in const command = `powershell …`; …
+            # writeText(command), or put in a text field that
+            # document.execCommand("copy") copies.
             Pattern(
                 'Pressfence CLI', 'Command copied to the clipboard',
                 FAILURE, 'regex',
                 r'''/(?:clipboard\s*\.\s*writeText\s*\(|'''
                 + tagged_call(r'clipboard\s*\.\s*writeText')
-                + r''')[^)]{0,300}(?:'''
-                r'''powershell|'''
-                r'''mshta|cmd(?:\.exe)?\s+\/c|\bcurl\s|\bwget\s|bash\s+-c|'''
-                r'''\biex\b|invoke-)/i'''
+                + r''')[^)]{0,300}''' + clipboard_command + '|'
+                + clipboard_command + r'''[\s\S]{0,2000}?(?:clipboard\s*\.'''
+                r'''\s*writeText\s*[(`]|''' + copy_command + ')|'
+                + copy_command + r'''[\s\S]{0,2000}?''' + clipboard_command
+                + '/i'
             ),
             Pattern(
                 'Pressfence CLI', 'Script reading payment card fields',
@@ -1483,9 +1712,13 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'''\.\s*constructor\s*\(|''' + tagged_call('constructor')
                 + '/i'
             ),
+            # A module script's import "…", import x from "…" and
+            # export … from "…" load the module as import(…) does.
             Pattern(
-                'Pressfence CLI', 'Remote module loaded by import()',
+                'Pressfence CLI', 'Remote module loaded by import',
                 WARNING, 'regex', r'''/\bimport\s*\(\s*'''
+                + other_host(host_alternatives(script_hosts))
+                + r'''|\b(?:import|export)\b[\w$*{},\s]*?'''
                 + other_host(host_alternatives(script_hosts)) + '/i'
             ),
             # A loader such as var s = document.createElement('script');
@@ -1540,12 +1773,16 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
             ),
             # Sign1 and other cloakers act only on visitors arriving from a
             # search engine or social network, which the site owner rarely is.
+            # The referrer may be kept in a variable first, as in
+            # var r = document.referrer; if (r.indexOf("google.") …), or
+            # tested by a regular expression, as in
+            # /google|bing/.test(document.referrer).
             Pattern(
                 'Pressfence CLI', 'Code acting only on visitors from '
                 'search engines', FAILURE, 'regex',
-                r'/document\s*\.\s*referrer[^;]{0,120}(?:google|bing|yahoo|'
-                r'yandex|'
-                r'facebook|instagram)\./i'
+                r'/document\s*\.\s*referrer[\s\S]{0,300}?' + search_engine
+                + '|' + search_engine
+                + r'[\s\S]{0,300}?document\s*\.\s*referrer/i'
             ),
             # PHP that Code Snippets, WPCode or a loader such as
             # eval(get_option(...)) runs needs no <?php: a value reading the
@@ -1577,6 +1814,11 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'''\\?["'`]|\bassign\s*\(\s*(?:(?:window|self|top|parent|'''
                 r'''document)\s*\.\s*)?location\s*,\s*\{[^}]{0,200}?\bhref'''
                 r'''\s*:\s*''' + site_other_host
+                # Setting location.host or location.hostname goes to that
+                # host.
+                + r'''|\blocation\s*\.\s*host(?:name)?\s*=\s*\\?["'`]'''
+                + js_lead + '(?!' + js_removed + '(?:' + SITE_HOSTS_PLACEHOLDER
+                + ')' + HOST_END + ')'
                 + '/i'
             ),
             Pattern(
@@ -1586,17 +1828,11 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 + tagged_call('set(?:Timeout|Interval)')
                 + r'''`)[^"'`]{0,200}[;(=]/i'''
             ),
+            # In an element, or on the link itself.
             Pattern(
                 'Pressfence CLI', 'Links in an element hidden by size or '
                 'opacity', WARNING, 'regex',
-                r'''/\bstyle\s*=\s*\\?["'](?:[^"'>]*(?:font-size|opacity)'''
-                r'''\s*:\s*''' + zero + r'''|(?=[^"'>]*overflow(?:-y)?\s*:'''
-                r'''\s*(?:hidden|clip))[^"'>]*(?<![\w-])(?:max-)?height\s*:'''
-                r'''\s*''' + zero + r'''|(?=[^"'>]*overflow(?:-x)?\s*:\s*'''
-                r'''(?:hidden|clip))[^"'>]*(?<![\w-])(?:max-)?width\s*:'''
-                r'''\s*''' + zero
-                + r''')[^>]*>\s*'''
-                r'''(?:<[^>]+>\s*){0,3}<a\b/i'''
+                '/' + leaving_out_fragments(link_hidden_by_size) + '/i'
             ),
             # Balada Injector and others rewrite the site's own address.
             Pattern(
@@ -1666,8 +1902,10 @@ def exclude_wordpress_embeds(pattern: Pattern) -> None:
                    iframe tag.
     """
     entry = RULE_REGISTRY.get((pattern.source, pattern.upstream))
+    # pressfence-hidden-iframe leaves the embeds out at each of its iframes.
     if pattern.kind == 'regex' and '<iframe' in pattern.value \
-            and not (entry and entry[0] == 'ishacked-untrusted-iframe'):
+            and not (entry and entry[0] in ('ishacked-untrusted-iframe',
+                                            'pressfence-hidden-iframe')):
         pattern.value = re.sub(
                 r'<iframe(?:\\b)?',
                 lambda match: r'<iframe\b(?!' + WORDPRESS_EMBED + ')',
@@ -1738,6 +1976,7 @@ CODE_LANGUAGES = {
         'pressfence-request-input-call': ('php',),
         'deep-malware-cleaner-hidden-iframe': ('css',),
         'guardian-gaze-hidden-iframe': ('css',),
+        'pressfence-hidden-iframe': ('css',),
         'pressfence-hidden-link': ('css',),
         'pressfence-links-hidden-by-size': ('css',),
     }
@@ -1749,7 +1988,8 @@ def allow_comments(pattern: Pattern) -> None:
     outside a character class becomes a space or any comment of the rule's
     languages (CODE_LANGUAGES), so eval/**/( and eval// followed by a line
     break and ( match \beval\s*\( as eval ( does. A name followed at once
-    by ( takes spaces and comments before the ( as well.
+    by ( takes spaces and comments before the ( as well. In PHP, the gap
+    also takes an @ or a \ before a function's name.
 
     @param pattern Changed in place when its rule reads code.
     """
@@ -1765,6 +2005,11 @@ def allow_comments(pattern: Pattern) -> None:
                         comment == BLOCK_COMMENT and 'sql' in languages
                     ):
                 alternatives.append(comment)
+    if 'php' in languages:
+        # PHP's @, which silences a call's errors, and the \ of the global
+        # namespace may stand before a function's name, as in
+        # eval(@base64_decode(…)) and <?php \system(…).
+        alternatives.append(r'[@\\]')
     gap = r'(?:\s|' + '|'.join(alternatives) + ')'
     value = pattern.value
     pieces = []
