@@ -629,6 +629,51 @@ class TestDefaultRules(unittest.TestCase):
                 with self.subTest(rule=identifier, text=text):
                     self.assertIsNone(pattern.search(text))
 
+    def test_spam_read_in_the_text_a_browser_shows(self):
+        """
+        The spam-text rules, and no other rule, also read the text a browser
+        shows: spam split by entities, tags, comments and characters that
+        print nothing is reported by them, at the stored text.
+        """
+        spam_rules = {rule['id'] for rule in self.rules
+                      if rule.get('shown_text')}
+        self.assertEqual(len(spam_rules), 32)
+        self.assertTrue(all(
+                identifier.startswith('scanforge-spam-')
+                or identifier in ('guardian-gaze-seo-spam',
+                                  'pressfence-spam-terms')
+                for identifier in spam_rules
+            ))
+        matching.initialize(
+                [(rule['id'], rule) for rule in self.rules],
+                r'www\.example\.test'
+            )
+        cases = [
+                ('scanforge-spam-online-casino', 'online&nbsp;casino', ''),
+                ('scanforge-spam-online-casino', 'online cas<span>ino</span>',
+                 '</span>'),
+                ('scanforge-spam-online-casino', 'online cas&shy;ino', ''),
+                ('guardian-gaze-seo-spam', 'pay<!-- x -->day loan', ''),
+                ('pressfence-spam-terms', 'slot\u200b gacor', ''),
+            ]
+        for identifier, text, after in cases:
+            with self.subTest(text=text):
+                matches = matching.match_rows([(None, [text])])[0]
+                self.assertIn(
+                        (identifier, 0, 0, len(text) - len(after)),
+                        [match[:4] for match in matches]
+                    )
+        matching.initialize(
+                [(rule['id'], {**rule, 'shown_text': False})
+                 for rule in self.rules if rule['id'] in spam_rules],
+                r'www\.example\.test'
+            )
+        for _identifier, text, _after in cases:
+            with self.subTest(text=text, shown_text=False):
+                self.assertEqual(
+                        matching.match_rows([(None, [text])]), [[]]
+                    )
+
     def test_tagged_calls_reported_but_not_markdown(self):
         """
         A JavaScript function called with a string in backticks instead of

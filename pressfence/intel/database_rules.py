@@ -21,8 +21,9 @@ class DatabaseRule:
 
         @param identifier  The rule's ID, such as ishacked-inline-script.
         @param match       What the rule looks for: kind ('regex' or 'hex'),
-                           pattern, and the optional flags, unless and
-                           option_name, as in the rules file.
+                           pattern, and the optional flags, unless,
+                           option_name and shown_text, as in the rules
+                           file.
         @param description What a match means.
         @param severity    'failure' for code that is malicious wherever it
                            is found, 'warning' for code worth a look.
@@ -110,17 +111,21 @@ JSON_VALIDATOR = ListValidator(
                 'flags': str,
                 'unless': ListValidator(REGEX_VALIDATOR),
                 'option_name': REGEX_VALIDATOR,
+                'shown_text': bool,
                 'severity': AllowedValueValidator({'failure', 'warning'}),
                 'description': OptionalValueValidator(str),
                 'source': str
             }, optional_keys={
                 'version', 'general', 'flags', 'unless', 'option_name',
-                'description', 'source'
+                'shown_text', 'description', 'source'
             })
     )
 
-# The keys of a rule that say what it looks for.
-MATCH_KEYS = ('kind', 'pattern', 'flags', 'unless', 'option_name')
+# The keys of a rule that say what it looks for. shown_text is true for a
+# rule that also reads the text a browser shows, as a rule looking for spam
+# a visitor reads does.
+MATCH_KEYS = ('kind', 'pattern', 'flags', 'unless', 'option_name',
+              'shown_text')
 
 
 def parse_database_rules(data) -> DatabaseRuleSet:

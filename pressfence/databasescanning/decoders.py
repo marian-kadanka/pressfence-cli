@@ -16,9 +16,12 @@ that reads the stored text; and a shortcode is expanded wherever the text
 holding it is printed through do_shortcode().
 HTML entities outside tags are decoded only in DECODED_PLACES: elsewhere such
 an entity is usually the escaped, harmless form of a text, and decoding it
-would report text a page shows rather than code it runs.
+would report text a page shows rather than code it runs. The rules that look
+for spam a visitor reads also see the text as a browser shows it
+(shown_text()), entities decoded and tags removed.
 """
 import base64
+import functools
 import html
 import re
 import urllib.parse
@@ -782,6 +785,192 @@ def svg_scripts(text: str) -> Decoded:
     return _apply(text, edits)
 
 
+# Characters that print nothing: the soft hyphen, zero-width spaces and
+# joiners, marks and overrides of writing direction, the word joiner and
+# other invisible operators, variation selectors, Hangul fillers, the byte
+# order mark and tag characters.
+INVISIBLE = '\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f' \
+    '\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff' \
+    '\uffa0\U000e0000-\U000e0fff'
+
+INVISIBLE_CHARACTER = re.compile(f'[{INVISIBLE}]')
+
+# Cyrillic and Greek letters drawn like Latin ones, as the Latin letters.
+LOOKALIKES = str.maketrans(
+        'аеорсухѕіјԁһԛԝӏАВЕКМНОРСТХУЅІЈԚԜӀαικνορυχΑΒΕΖΗΙΚΜΝΟΡΤΥΧ',
+        'aeopcyxsijdhqwlABEKMHOPCTXYSIJQWIaikvopuxABEZHIKMNOPTYX'
+    )
+
+# Where the text a browser shows differs from the stored text, each kind in
+# a group of its own: a comment's start (1) and end (2), the start of a
+# closing tag with its name (3, 4), an opening tag without attributes with
+# its name (5, 6),
+# any other opening tag (7), a run of entities (8), a character that prints
+# nothing (9), or a word holding a letter outside ASCII, which may be a
+# lookalike (10).
+SHOWN_TEXT_PIECE = re.compile(
+        r'(<!--)|(/?-->)|(</([A-Za-z][\w-]*))|(<([A-Za-z][\w-]*)\s*>)'
+        r'|(<[A-Za-z])|((?:' + TAG_ENTITY.pattern + r')+)|([' + INVISIBLE
+        + r'])|((?<![A-Za-z])[A-Za-z]*(?:[^\W\d_\x00-\x7f]|[' + INVISIBLE
+        + r'])(?:[^\W\d_]|[' + INVISIBLE + r'])*)'
+    )
+ASCII_LETTER = re.compile('[A-Za-z]')
+
+# Elements a browser shows within the line of text around them, so that
+# their tags join the text on either side: cas<b>ino</b> reads "casino".
+INLINE_ELEMENTS = {
+        'a', 'abbr', 'b', 'bdi', 'bdo', 'big', 'cite', 'code', 'data', 'del',
+        'dfn', 'em', 'font', 'i', 'ins', 'kbd', 'mark', 'q', 's', 'samp',
+        'small', 'span', 'strike', 'strong', 'sub', 'sup', 'time', 'tt', 'u',
+        'var', 'wbr'
+    }
+
+# Elements that have no content and no closing tag.
+VOID_ELEMENTS = {
+        'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link',
+        'meta', 'param', 'source', 'track', 'wbr'
+    }
+
+# Elements whose content a browser does not show as text.
+UNSHOWN_ELEMENTS = {'script', 'style', 'template', 'title'}
+
+# The start of the comment that opens or closes a block in post content, up
+# to its attributes: <!-- wp:paragraph {"align":"center"} -->.
+BLOCK_DELIMITER = re.compile(r'\s*/?wp:[a-z][a-z0-9-]*(?:/[a-z][a-z0-9-]*)?')
+
+# The name of an element, after the </ of its closing tag.
+ELEMENT_NAME = re.compile(r'[A-Za-z][\w-]*')
+
+# A style that hides the element.
+HIDING_STYLE = re.compile(r'display\s*:\s*none|visibility\s*:\s*hidden', re.I)
+
+
+def _closing_end(text: str, name: str, position: int) -> int:
+    """
+    @param text     The text.
+    @param name     An element's name, in lowercase.
+    @param position Where the element's opening tag ends.
+    @return Where the element's closing tag ends, counting the elements of
+            the same name inside it; the end of the text when it is never
+            closed.
+    """
+    depth = 1
+    for tag in re.compile(rf'<(/?){re.escape(name)}\b[^>]*>', re.I).finditer(
+                text, position
+            ):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            return tag.end()
+    return len(text)
+
+
+@functools.lru_cache(maxsize=1024)
+def _shown_entity(entity: str) -> str:
+    """@return The text a browser shows for an entity."""
+    return INVISIBLE_CHARACTER.sub('', html.unescape(entity))
+
+
+def shown_text(text: str) -> Decoded:
+    """
+    Gives the text as a browser shows it, for the rules that look for spam
+    a visitor reads: "online&nbsp;casino", "online cas<span>ino</span>" and
+    "online cas&shy;ino" all show as "online casino". Comments go, but for
+    those delimiting a block, whose attributes the block prints, and so do
+    the tags of inline elements, the elements whose content is not shown,
+    such as scripts, and hidden ones, with the hidden attribute or
+    display:none or visibility:hidden in their style; any other tag stands
+    for a space. Entities are decoded and characters that print nothing
+    removed. In a word that also holds Latin letters, a Cyrillic or Greek
+    letter drawn like a Latin one is written as that Latin letter: "оnline"
+    with a Cyrillic о shows as "online", while a word in Cyrillic stays
+    as it is. Text written backwards and shown the right way round by a
+    right-to-left override, U+202E, is not turned round: that takes the
+    Unicode bidirectional algorithm.
+    """
+    edits = []
+    append = edits.append
+    position = 0
+    for piece in SHOWN_TEXT_PIECE.finditer(text):
+        start = piece.start()
+        if start < position:
+            # Inside a tag, a comment or an element read already.
+            continue
+        position = piece.end()
+        kind = piece.lastindex
+        if kind == 8:
+            decoded = ''.join(
+                    _shown_entity(entity)
+                    for entity in TAG_ENTITY.findall(piece.group())
+                )
+            append((start, position, decoded))
+        elif kind == 10:
+            found = piece.group()
+            decoded = INVISIBLE_CHARACTER.sub('', found)
+            folded = decoded.translate(LOOKALIKES)
+            if folded != decoded and ASCII_LETTER.search(decoded):
+                decoded = folded
+            if decoded != found:
+                append((start, position, decoded))
+        elif kind == 9:
+            append((start, position, ''))
+        elif kind in (3, 5):
+            # lastindex names the outer group, which closes after the name's.
+            name = piece.group(kind + 1).lower()
+            if kind == 3:
+                end = text.find('>', position)
+                if end < 0:
+                    break
+                position = end + 1
+            elif name in UNSHOWN_ELEMENTS:
+                position = _closing_end(text, name, position)
+            append((
+                    start, position,
+                    '' if name in INLINE_ELEMENTS else ' '
+                ))
+        elif kind == 7:
+            tag = TAG.match(text, start)
+            if tag is None or tag.group(3) is None:
+                break
+            name = tag.group(1).lower()
+            position = tag.end()
+            hidden = name in UNSHOWN_ELEMENTS
+            attributes_at, attributes_end = tag.span(2)
+            while attributes_at < attributes_end and not hidden:
+                attribute = ATTRIBUTE.match(
+                        text, attributes_at, attributes_end
+                    )
+                if attribute is None or attribute.end() == attributes_at:
+                    break
+                attributes_at = attribute.end()
+                attribute_name = attribute.group(1).lower()
+                hidden = attribute_name == 'hidden' or (
+                        attribute_name == 'style' and HIDING_STYLE.search(
+                            attribute.group(3) or attribute.group(5)
+                            or attribute.group(6) or ''
+                        ) is not None
+                    )
+            if hidden and name not in VOID_ELEMENTS \
+                    and not tag.group(2).rstrip().endswith('/'):
+                position = _closing_end(text, name, position)
+            append((
+                    start, position,
+                    '' if name in INLINE_ELEMENTS else ' '
+                ))
+        elif kind == 1:
+            delimiter = BLOCK_DELIMITER.match(text, position)
+            if delimiter:
+                # A block's attributes, which the block prints.
+                position = delimiter.end()
+                append((start, position, ' '))
+                continue
+            end = text.find('-->', position)
+            position = len(text) if end < 0 else end + 3
+            append((start, position, ''))
+        else:
+            append((start, position, ' '))
+    return _apply(text, edits)
+
+
 def _base64(data: str) -> Optional[str]:
     """
     @return The data decoded, read as UTF-8, or None when it is not base64.
@@ -965,6 +1154,10 @@ GENERIC_DECODINGS: List[Tuple[str, Tuple[str, ...],
         ('base64 and percent-encoding in [vc_raw_html] or [vc_raw_js]',
          ('[vc_raw_html', '[vc_raw_js'), wpbakery_raw)
     ]
+
+# The name of shown_text(), whose view only the rules reading the text a
+# browser shows see.
+SHOWN_TEXT = 'text as a browser shows it'
 
 # The names of the decodings of GENERIC_DECODINGS that decode base64.
 BASE64_DECODINGS = {

@@ -226,6 +226,9 @@ class RuleMatcher:
             ]
         self.option_name = compile_regex(match['option_name'], site_hosts) \
             if 'option_name' in match else None
+        # Whether the rule also reads the text a browser shows, as a rule
+        # looking for spam a visitor reads does.
+        self.shown_text = bool(match.get('shown_text'))
         # The CPU seconds the rule may take on the value being matched and
         # its decoded copies, or None for no limit, set by match_rows() for
         # each value; and whether the timer runs for the rule on the value,
@@ -319,6 +322,8 @@ class RuleMatcher:
 # CPU seconds per character that a rule's limit is based on, or None for no
 # limit, set by initialize().
 matchers: List[RuleMatcher] = []
+# Whether a rule of matchers reads the text a browser shows.
+reading_shown_text = False
 seconds_per_character: Optional[float] = None
 
 
@@ -369,11 +374,12 @@ def initialize(
                       which each rule's limit on a value is based on; None
                       for no limit, as on a system without CPU_TIMER.
     """
-    global matchers, seconds_per_character
+    global matchers, seconds_per_character, reading_shown_text
     matchers = [
             RuleMatcher(identifier, match, site_hosts)
             for identifier, match in rules
         ]
+    reading_shown_text = any(matcher.shown_text for matcher in matchers)
     seconds_per_character = rate if CPU_TIMER else None
     if seconds_per_character is not None:
         signal.signal(signal.SIGVTALRM, _stop)
@@ -496,6 +502,34 @@ def decoded_views(
     return views
 
 
+def shown_views(
+            value: str,
+            views: List[Tuple[decoders.View, bytes, str]]
+        ) -> List[Tuple[decoders.View, bytes, str]]:
+    """
+    @param value A column's value as stored.
+    @param views Its decoded copies, from decoded_views().
+    @return The text a browser shows (decoders.shown_text()) of the stored
+            value and of each copy, where it differs, each with its text as
+            UTF-8 bytes and folded.
+    """
+    shown = []
+    for view in [decoders.View(value)] + [view for view, _data, _text
+                                          in views]:
+        decoded = decoders.shown_text(view.text)
+        if decoded is None:
+            continue
+        child = decoders.View(
+                decoded[0], view, decoded[1], decoders.SHOWN_TEXT
+            )
+        shown.append((
+                child,
+                child.text.encode('utf-8', 'surrogatepass'),
+                fold(child.text)
+            ))
+    return shown
+
+
 def match_rows(rows: List[Row]) -> List[List[Match]]:
     """
     @param rows The rows' option_name and text columns, and the decodings of
@@ -527,16 +561,24 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
                 ) if value is not None else []
                 for column, (value, text) in enumerate(zip(values, folded))
             ]
+        # The text a browser shows, of the stored value and of each decoded
+        # copy, for the rules reading it only.
+        shown = [
+                shown_views(value, column_views)
+                if value is not None and reading_shown_text else []
+                for value, column_views in zip(values, views)
+            ]
         # One limit for each rule on a value and all its decoded copies, so
         # that a value decoded many times cannot give a rule more time on it.
         limits = [
                 max(LIMIT_FLOOR, LIMIT_MARGIN * seconds_per_character * (
                     len(value) + sum(len(view.text) for view, _data, _text
-                                     in column_views)
+                                     in column_views + column_shown)
                 ))
                 if value is not None and seconds_per_character is not None
                 else None
-                for value, column_views in zip(values, views)
+                for value, column_views, column_shown
+                in zip(values, views, shown)
             ]
         row_matches = []
         for matcher in matchers:
@@ -556,14 +598,16 @@ def match_rows(rows: List[Row]) -> List[List[Match]]:
                                  None, None)
                                 for start, end in stored
                             )
-                    if not views[column]:
+                    column_views = views[column] + shown[column] \
+                        if matcher.shown_text else views[column]
+                    if not column_views:
                         continue
                     # One match per position (View.position()): the same
                     # match found through several decodings, or in the
                     # stored value too, is reported once, by the first
                     # view it is found in.
                     seen = {(start,) for start, _end in stored}
-                    for view, data, text in views[column]:
+                    for view, data, text in column_views:
                         for start, end in matcher._find_in_value(
                                     view.text, data, text
                                 ):

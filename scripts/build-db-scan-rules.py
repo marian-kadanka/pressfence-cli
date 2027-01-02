@@ -317,7 +317,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'guardian-gaze-php-backdoor', 2, 'be51c50c', False
         ),
         ('Guardian Gaze', 'SEO Spam'): (
-            'guardian-gaze-seo-spam', 2, '1532480a', True
+            'guardian-gaze-seo-spam', 2, 'c5139f5d', True
         ),
         ('Guardian Gaze', 'Shell Command With User Input'): (
             'guardian-gaze-shell-command-user-input', 2, '756cce5f', False
@@ -429,61 +429,61 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'maldet-web-phishing-auction-1061', 2, '18744172', False
         ),
         ('ScanForge Database Security', 'adult dating'): (
-            'scanforge-spam-adult-dating', 2, 'cc5ff7a5', True
+            'scanforge-spam-adult-dating', 2, 'cc5e0fc3', True
         ),
         ('ScanForge Database Security', 'adult videos'): (
-            'scanforge-spam-adult-videos', 2, '343b687d', True
+            'scanforge-spam-adult-videos', 2, 'f1cdb2a9', True
         ),
         ('ScanForge Database Security', 'bet now'): (
-            'scanforge-spam-bet-now', 2, 'e353e53c', True
+            'scanforge-spam-bet-now', 2, '9aef0f67', True
         ),
         ('ScanForge Database Security', 'betting bonus'): (
-            'scanforge-spam-betting-bonus', 2, '0494fb8d', True
+            'scanforge-spam-betting-bonus', 2, '52d1cb2d', True
         ),
         ('ScanForge Database Security', 'betting site'): (
-            'scanforge-spam-betting-site', 2, '80ea422a', True
+            'scanforge-spam-betting-site', 2, '2bbed4d9', True
         ),
         ('ScanForge Database Security', 'bitcoin casino'): (
-            'scanforge-spam-bitcoin-casino', 2, 'd230fb51', True
+            'scanforge-spam-bitcoin-casino', 2, '99c9407c', True
         ),
         ('ScanForge Database Security', 'buy backlinks'): (
-            'scanforge-spam-buy-backlinks', 2, '79019595', True
+            'scanforge-spam-buy-backlinks', 2, 'a2e9320a', True
         ),
         ('ScanForge Database Security', 'buy bitcoin online'): (
-            'scanforge-spam-buy-bitcoin-online', 2, '87d26934', True
+            'scanforge-spam-buy-bitcoin-online', 2, '62967b10', True
         ),
         ('ScanForge Database Security', 'casino bonus'): (
-            'scanforge-spam-casino-bonus', 2, 'e6bf4066', True
+            'scanforge-spam-casino-bonus', 2, '3e193d22', True
         ),
         ('ScanForge Database Security', 'casino games'): (
-            'scanforge-spam-casino-games', 2, '74a5ba4f', True
+            'scanforge-spam-casino-games', 2, '0654b90a', True
         ),
         ('ScanForge Database Security', 'cheap backlinks'): (
-            'scanforge-spam-cheap-backlinks', 2, '3cd798f8', True
+            'scanforge-spam-cheap-backlinks', 2, 'd8b0c73b', True
         ),
         ('ScanForge Database Security', 'cheap seo services'): (
-            'scanforge-spam-cheap-seo-services', 2, 'ea7f27ef', True
+            'scanforge-spam-cheap-seo-services', 2, 'd29b9a23', True
         ),
         ('ScanForge Database Security', 'claim bonus'): (
-            'scanforge-spam-claim-bonus', 2, 'd27fe2a5', True
+            'scanforge-spam-claim-bonus', 2, '97c20e6e', True
         ),
         ('ScanForge Database Security', 'crypto casino'): (
-            'scanforge-spam-crypto-casino', 2, 'c8b8ad12', True
+            'scanforge-spam-crypto-casino', 2, 'e8bd45ca', True
         ),
         ('ScanForge Database Security', 'crypto giveaway'): (
-            'scanforge-spam-crypto-giveaway', 2, 'e2a212a6', True
+            'scanforge-spam-crypto-giveaway', 2, '286d3233', True
         ),
         ('ScanForge Database Security', 'free spins'): (
-            'scanforge-spam-free-spins', 2, '4fdf8f21', True
+            'scanforge-spam-free-spins', 2, 'f80f457e', True
         ),
         ('ScanForge Database Security', 'gambling website'): (
-            'scanforge-spam-gambling-website', 2, '7cd37602', True
+            'scanforge-spam-gambling-website', 2, '2dc9ed00', True
         ),
         ('ScanForge Database Security', 'instant loan'): (
-            'scanforge-spam-instant-loan', 2, '59aefc3b', True
+            'scanforge-spam-instant-loan', 2, 'a78766c5', True
         ),
         ('ScanForge Database Security', 'live casino'): (
-            'scanforge-spam-live-casino', 2, '336b3d6b', True
+            'scanforge-spam-live-casino', 2, '0cb6d692', True
         ),
         ('ScanForge Database Security', 'loader_function'): (
             'scanforge-loader-function', 2, '41e82405', False
@@ -492,31 +492,31 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'scanforge-nulled-backdoor', 2, 'b8ed7b1e', False
         ),
         ('ScanForge Database Security', 'online betting'): (
-            'scanforge-spam-online-betting', 2, '2d298729', True
+            'scanforge-spam-online-betting', 2, '457191b2', True
         ),
         ('ScanForge Database Security', 'online casino'): (
-            'scanforge-spam-online-casino', 2, '87beae1a', True
+            'scanforge-spam-online-casino', 2, 'b3c8de6d', True
         ),
         ('ScanForge Database Security', 'payday loans'): (
-            'scanforge-spam-payday-loans', 2, '2cce769f', True
+            'scanforge-spam-payday-loans', 2, '5bd869b0', True
         ),
         ('ScanForge Database Security', 'pharmacy online'): (
-            'scanforge-spam-pharmacy-online', 2, 'f1c6a291', True
+            'scanforge-spam-pharmacy-online', 2, '83a7ce1c', True
         ),
         ('ScanForge Database Security', 'poker online'): (
-            'scanforge-spam-poker-online', 2, 'be22948e', True
+            'scanforge-spam-poker-online', 2, 'ae48aea3', True
         ),
         ('ScanForge Database Security', 'porn videos'): (
-            'scanforge-spam-porn-videos', 2, 'b72bd685', True
+            'scanforge-spam-porn-videos', 2, '11ddac35', True
         ),
         ('ScanForge Database Security', 'prescription drugs'): (
-            'scanforge-spam-prescription-drugs', 2, '0caae6a6', True
+            'scanforge-spam-prescription-drugs', 2, '0050cf82', True
         ),
         ('ScanForge Database Security', 'quick loans online'): (
-            'scanforge-spam-quick-loans-online', 2, '805ef7bc', True
+            'scanforge-spam-quick-loans-online', 2, 'e55c7cce', True
         ),
         ('ScanForge Database Security', 'sex dating'): (
-            'scanforge-spam-sex-dating', 2, 'a5c8889d', True
+            'scanforge-spam-sex-dating', 2, '5a78a234', True
         ),
         ('ScanForge Database Security', 'shell_c99'): (
             'scanforge-shell-c99', 2, '4b6d82ea', False
@@ -528,7 +528,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'scanforge-shell-r57', 2, 'db41eac1', False
         ),
         ('ScanForge Database Security', 'sports betting'): (
-            'scanforge-spam-sports-betting', 2, 'd904906c', True
+            'scanforge-spam-sports-betting', 2, '40351534', True
         ),
         ('ScanForge Database Security', 'tracking_cookie'): (
             'scanforge-tracking-cookie', 2, '73a31374', False
@@ -537,7 +537,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'scanforge-traffic-hijack', 2, '03705de8', False
         ),
         ('ScanForge Database Security', 'xxx videos'): (
-            'scanforge-spam-xxx-videos', 2, 'd0f8b92d', True
+            'scanforge-spam-xxx-videos', 2, 'a327d6eb', True
         ),
         ('Pressfence CLI', 'Base address on another site'): (
             'pressfence-base-address', 1, '4216c4b7', False
@@ -630,7 +630,7 @@ RULE_REGISTRY: Dict[Tuple[str, str], Tuple[str, int, str, bool]] = {
             'pressfence-card-skimmer', 2, 'a982081f', False
         ),
         ('Pressfence CLI', 'Spam terms'): (
-            'pressfence-spam-terms', 1, 'c14da79c', True
+            'pressfence-spam-terms', 1, '981f34cf', True
         ),
         ('Pressfence CLI', 'Site address holding markup'): (
             'pressfence-site-address-markup', 2, '513888ad', False
@@ -669,7 +669,8 @@ class Pattern:
                 value,
                 exceptions: Optional[List[str]] = None,
                 option_name: Optional[str] = None,
-                upstream: Optional[str] = None
+                upstream: Optional[str] = None,
+                shown_text: bool = False
             ):
         """
         One thing to look for, before it is turned into a rule.
@@ -689,6 +690,9 @@ class Pattern:
         @param upstream    The collection's own name for the pattern, which
                            finds its entry in RULE_REGISTRY together with
                            the source; None when that is the name.
+        @param shown_text  True for a pattern looking for spam a visitor
+                           reads, which db-scan also matches against the
+                           text a browser shows.
         """
         self.source = source
         self.name = name
@@ -698,6 +702,7 @@ class Pattern:
         self.exceptions = exceptions or []
         self.option_name = option_name
         self.upstream = upstream if upstream is not None else name
+        self.shown_text = shown_text
         # The regex before allow_comments() changed it, which drop_covered()
         # builds sample texts from: the comments' alternatives would use up
         # SAMPLE_LIMIT before the pattern's own alternatives are reached.
@@ -795,10 +800,13 @@ def scanforge() -> List[Pattern]:
         for phrase in phrases:
             # Starting at a word: as a substring, "bet now" is in "alphabet
             # now". The end stays open, so "online casinos" still matches.
+            # A browser shows any run of spaces and line breaks between the
+            # words as one space.
+            words = r'\s+'.join(re.escape(word) for word in phrase.split())
             patterns.append(Pattern(
                     'ScanForge Database Security', f'{category} spam',
-                    WARNING, 'regex', rf'/\b{re.escape(phrase)}/i',
-                    upstream=phrase
+                    WARNING, 'regex', rf'/\b{words}/i', upstream=phrase,
+                    shown_text=True
                 ))
     return require(patterns, 'ScanForge Database Security')
 
@@ -967,9 +975,20 @@ def guardian_gaze() -> List[Pattern]:
                         + ')/i',
                         'Guardian Gaze'
                     )
+            if php_string(name) == 'SEO Spam':
+                # A browser shows any run of spaces and line breaks between
+                # the words as one space.
+                value = rewrite(
+                        value,
+                        r'/\b(?:viagra|cialis|payday loan|casino online|'
+                        r'cheap pills)\b/i',
+                        r'/\b(?:viagra|cialis|payday\s+loan|casino\s+online|'
+                        r'cheap\s+pills)\b/i',
+                        'Guardian Gaze'
+                    )
             patterns.append(Pattern(
                     'Guardian Gaze', php_string(name), severity, 'regex',
-                    value
+                    value, shown_text=php_string(name) == 'SEO Spam'
                 ))
     return require(patterns, 'Guardian Gaze')
 
@@ -1403,7 +1422,7 @@ def own_patterns(script_hosts: List[str]) -> List[Pattern]:
                 r'/\b(?:levitra|tramadol|slot\s+gacor|judi\s+online|'
                 r'replica\s+(?:watches|handbags|rolex)|fake\s+rolex|'
                 r'no\s+credit\s+check\s+loan|porn\s+video|xxx\s+video|'
-                r'escort\s+service|telegra\.ph)\b|\[url=/i'
+                r'escort\s+service|telegra\.ph)\b|\[url=/i', shown_text=True
             ),
             Pattern(
                 'Pressfence CLI', 'Script loaded from a data: URI',
@@ -1875,7 +1894,8 @@ def rule_match(pattern: Pattern) -> Dict:
     """
     @param pattern The pattern of one rule.
     @return The rule's kind ('regex' or 'hex'), its pattern and flags, and
-            'unless' and 'option_name' when the pattern has them.
+            'unless', 'option_name' and 'shown_text' when the pattern has
+            them.
     """
     if pattern.kind == 'regex':
         match = {'kind': 'regex', **php_regex(pattern.value)}
@@ -1898,6 +1918,8 @@ def rule_match(pattern: Pattern) -> Dict:
         match['unless'] = [php_regex(value) for value in pattern.exceptions]
     if pattern.option_name is not None:
         match['option_name'] = php_regex(pattern.option_name)
+    if pattern.shown_text:
+        match['shown_text'] = True
     return match
 
 

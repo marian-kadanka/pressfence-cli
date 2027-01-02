@@ -234,7 +234,9 @@ class TestDecodings(unittest.TestCase):
                      '<svg><script>', '<svg><script>&#1', '<span hidden>',
                      '<!--', '</a', '&#1', 'a\u0430', 'a', 'A' * 76 + '\n'):
             text = unit * (2000000 // len(unit))
-            for name, _triggers, decode in decoders.GENERIC_DECODINGS:
+            for name, _triggers, decode in decoders.GENERIC_DECODINGS + [
+                        (decoders.SHOWN_TEXT, (), decoders.shown_text)
+                    ]:
                 with self.subTest(unit=unit, decoding=name):
                     start = time.process_time()
                     decode(text)
@@ -304,6 +306,43 @@ class TestDecodings(unittest.TestCase):
                        '<svg><text>&#101;</text></svg>'):
             with self.subTest(stored=stored):
                 self.assertIsNone(decoders.svg_scripts(stored))
+
+    def test_text_as_a_browser_shows_it(self):
+        """
+        The text a browser shows: comments, inline tags, the elements a
+        browser does not show as text and hidden elements go, any other tag
+        stands for a space, entities are decoded, characters that print
+        nothing are removed, and Cyrillic and Greek lookalikes in a word
+        with Latin letters are written as the Latin letters. Text written
+        backwards for a right-to-left override is not turned round.
+        """
+        cases = [
+                ('online&nbsp;casino', 'online\xa0casino'),
+                ('online cas<span>ino</span>', 'online casino'),
+                ('online <b class="x">casino</b>', 'online casino'),
+                ('online cas&shy;ino', 'online casino'),
+                ('online cas\u00adino cas\u200bino cas\u2060ino',
+                 'online casino casino casino'),
+                ('online cas&#105;no', 'online casino'),
+                ('online cas<!-- x -->ino', 'online casino'),
+                ('cas<span style="display:none">x</span>ino', 'casino'),
+                ("cas<i style='visibility: hidden'>x</i>ino", 'casino'),
+                ('<div hidden>a<div>b</div>c</div>d', ' d'),
+                ('a <img hidden src="x.png"> b', 'a   b'),
+                ('a<script>x()</script>b<style>p{}</style>c', 'a b c'),
+                ('a<br>b<p>c</p>', 'a b c '),
+                ('\u043enline casin\u043e', 'online casino'),
+                ('\u202eonisac enilno', 'onisac enilno'),
+            ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(decoders.shown_text(stored)[0], read)
+        for stored in ('online casino',
+                       '\u041f\u0440\u0438\u0432\u0435\u0442 '
+                       '\u043c\u0438\u0440',
+                       'a < b &amp', '<p unclosed'):
+            with self.subTest(stored=stored):
+                self.assertIsNone(decoders.shown_text(stored))
 
     def test_base64_of_binary_data_left_alone(self):
         """

@@ -57,6 +57,20 @@ class TestMatching(unittest.TestCase):
                   (2, 0, 15, 19, None, None, None)]]
             )
 
+    def test_shown_text_read_by_marked_rules_only(self):
+        """
+        Only a rule marked shown_text reads the text a browser shows, and its
+        match there is given at the stored text, with the decoding named.
+        """
+        matching.initialize([
+                (1, regex(r'online\s+casino', 'i', shown_text=True)),
+                (2, regex(r'online\s+casino', 'i'))
+            ], '(?!)')
+        self.assertEqual(
+                matching.match_rows([(None, ['<p>online&nbsp;casino</p>'])]),
+                [[(1, 0, 3, 21, 'text as a browser shows it', None, None)]]
+            )
+
     def test_hex_every_place(self):
         """A hex signature is given at every place it matches."""
         matching.initialize(
